@@ -1,0 +1,8 @@
+D:/.hander/antigravity/alt-unalzi-dial.project/build/CMakeFiles/alt_ulanzi_common.dir
+D:/.hander/antigravity/alt-unalzi-dial.project/build/CMakeFiles/AltUlanziDial.dir
+D:/.hander/antigravity/alt-unalzi-dial.project/build/CMakeFiles/alt_ulanzi_uninstaller.dir
+D:/.hander/antigravity/alt-unalzi-dial.project/build/CMakeFiles/alt_ulanzi_installer.dir
+D:/.hander/antigravity/alt-unalzi-dial.project/build/CMakeFiles/alt_ulanzi_tests.dir
+D:/.hander/antigravity/alt-unalzi-dial.project/build/CMakeFiles/test.dir
+D:/.hander/antigravity/alt-unalzi-dial.project/build/CMakeFiles/edit_cache.dir
+D:/.hander/antigravity/alt-unalzi-dial.project/build/CMakeFiles/rebuild_cache.dir

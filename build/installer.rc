@@ -1,0 +1,58 @@
+/*
+================================================================================
+ NOME DO ARQUIVO : installer.rc.in
+ DESCRIÇÃO       : Template de recursos Win32 do install.exe que embute os
+                   executáveis AltUlanziDial.exe e uninstall.exe como RCDATA.
+ SAÍDA DE DADOS  : Arquivo .rc gerado pelo CMake e compilado pelo windres.
+ SAÍDA DE ERROS  : Erros de compilação reportados pelo windres.
+ VERSÃO ATUAL    : 1.4
+--------------------------------------------------------------------------------
+ HISTÓRICO DE VERSÕES (CHANGELOG):
+ [v1.0] - Versão inicial com ícone, manifesto e payloads RCDATA embutidos.
+          Linhas afetadas: Estrutura base inicial.
+ [v1.1] - Atualizados metadados de versão para 1.0.4.0 (Wave 3).
+          Linhas afetadas: 26-47.
+ [v1.2] - Atualizados metadados de versão para 1.0.8.0 (Wave 7).
+          Linhas afetadas: 28-49.
+ [v1.3] - Atualizados metadados de versão para 1.0.9.0 (Wave 8).
+          Linhas afetadas: 30-51.
+ [v1.4] - Atualizados metadados de versão para 1.0.10.0 (Wave 9).
+          Linhas afetadas: 32-53.
+================================================================================
+*/
+
+#include <windows.h>
+
+101 ICON "D:/.hander/antigravity/alt-unalzi-dial.project/visual-identity/ulanzi-dial-app.ico"
+1 RT_MANIFEST "D:/.hander/antigravity/alt-unalzi-dial.project/resources/app.manifest"
+
+201 RCDATA "D:/.hander/antigravity/alt-unalzi-dial.project/build/AltUlanziDial.exe"
+202 RCDATA "D:/.hander/antigravity/alt-unalzi-dial.project/build/uninstall.exe"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     1,0,10,0
+PRODUCTVERSION  1,0,10,0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0x0L
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041604B0"
+        BEGIN
+            VALUE "CompanyName",      "AltUlanziDial"
+            VALUE "FileDescription",  "Instalador do AltUlanziDial"
+            VALUE "FileVersion",      "1.0.10.0"
+            VALUE "InternalName",     "install"
+            VALUE "OriginalFilename", "install.exe"
+            VALUE "ProductName",      "AltUlanziDial"
+            VALUE "ProductVersion",   "1.0.10.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0416, 1200
+    END
+END

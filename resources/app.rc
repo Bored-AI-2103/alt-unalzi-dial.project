@@ -1,0 +1,60 @@
+/*
+================================================================================
+ NOME DO ARQUIVO : app.rc
+ DESCRIÇÃO       : Recursos Win32 (ícone, manifesto e metadados de versão)
+                   compartilhados pelos binários do AltUlanziDial.
+ SAÍDA DE DADOS  : Objeto de recurso (.res) linkado nos executáveis Win32.
+ SAÍDA DE ERROS  : Erros de compilação reportados pelo windres.
+ VERSÃO ATUAL    : 1.5
+--------------------------------------------------------------------------------
+ HISTÓRICO DE VERSÕES (CHANGELOG):
+ [v1.0] - Versão inicial com ícone multi-resolução, manifesto PerMonitorV2 e
+          bloco VERSIONINFO.
+          Linhas afetadas: Estrutura base inicial.
+ [v1.1] - Migrados ícones para visual-identity/ulanzi-dial-app.ico (101) e
+          visual-identity/ulanzi-dial-tray.ico (102).
+          Linhas afetadas: 21-24.
+ [v1.2] - Atualizados metadados de versão para 1.0.4.0 (Wave 3).
+          Linhas afetadas: 27-48.
+ [v1.3] - Atualizados metadados de versão para 1.0.8.0 (Wave 7).
+          Linhas afetadas: 29-50.
+ [v1.4] - Atualizados metadados de versão para 1.0.9.0 (Wave 8).
+          Linhas afetadas: 31-52.
+ [v1.5] - Atualizados metadados de versão para 1.0.10.0 (Wave 9).
+          Linhas afetadas: 33-54.
+================================================================================
+*/
+
+#include <windows.h>
+
+101 ICON "../visual-identity/ulanzi-dial-app.ico"
+102 ICON "../visual-identity/ulanzi-dial-tray.ico"
+1 RT_MANIFEST "app.manifest"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION     1,0,10,0
+PRODUCTVERSION  1,0,10,0
+FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
+FILEFLAGS       0x0L
+FILEOS          VOS_NT_WINDOWS32
+FILETYPE        VFT_APP
+FILESUBTYPE     VFT2_UNKNOWN
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "041604B0"
+        BEGIN
+            VALUE "CompanyName",      "AltUlanziDial"
+            VALUE "FileDescription",  "AltUlanziDial - Controlador Ulanzi D100H"
+            VALUE "FileVersion",      "1.0.10.0"
+            VALUE "InternalName",     "AltUlanziDial"
+            VALUE "OriginalFilename", "AltUlanziDial.exe"
+            VALUE "ProductName",      "AltUlanziDial"
+            VALUE "ProductVersion",   "1.0.10.0"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0416, 1200
+    END
+END
