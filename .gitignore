@@ -3,3 +3,12 @@ build/
 *.suo
 .vs/
 CMakeUserPresets.json
+
+# Dados locais de execução em dist/
+dist/config.json
+dist/data/
+dist/logs/
+dist/reports/
+
+# Pacotes compactados
+*.zip
