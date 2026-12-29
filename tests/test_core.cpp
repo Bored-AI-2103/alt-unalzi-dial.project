@@ -7,13 +7,16 @@
  SAÍDA DE DADOS  : Relatório de testes no stdout; código de saída 0 se todos
                    passarem.
  SAÍDA DE ERROS  : Mensagens de falha no stderr e código de saída 1.
- VERSÃO ATUAL    : 1.1
+ VERSÃO ATUAL    : 1.2
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial cobrindo TEA, protocolo 0x8B, LongPressDetector e INI.
           Linhas afetadas: Estrutura base inicial.
  [v1.1] - Adicionado teste unitário para has_existing_installation_at (Wave 3).
           Linhas afetadas: 155-182.
+ [v1.2] - Adicionados testes unitários para constantes padronizadas
+          (Alt-UlanziDial / Bored-AI-2103) e cálculo de dimensões por DPI.
+          Linhas afetadas: 192-218.
 ================================================================================
 */
 
@@ -193,6 +196,25 @@ void test_existing_installation_detection() {
     std::filesystem::remove_all(tmp, ec);
 }
 
+void test_identity_and_dpi_helpers() {
+    using namespace altulanzi;
+
+    EXPECT(std::wstring(kAppDisplayName) == L"Alt-UlanziDial");
+    EXPECT(std::wstring(kAppPublisher) == L"Bored-AI-2103");
+    EXPECT(std::wstring(kAppAuthorByline) == L"by Bored-AI-2103");
+
+    const unsigned int sys_dpi = get_dpi_for_window_or_system(nullptr);
+    EXPECT(sys_dpi >= 96 && sys_dpi <= 480);
+
+    int w96 = 0, h96 = 0;
+    int w144 = 0, h144 = 0;
+    const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
+    compute_window_size_for_dpi(640, 480, style, 0, 96, w96, h96);
+    compute_window_size_for_dpi(640, 480, style, 0, 144, w144, h144);
+    EXPECT(w96 > 640 && h96 > 480);
+    EXPECT(w144 > w96 && h144 > h96);
+}
+
 }  // namespace
 
 int main() {
@@ -200,6 +222,7 @@ int main() {
     test_long_press_detector();
     test_action_model_and_ini_roundtrip();
     test_existing_installation_detection();
+    test_identity_and_dpi_helpers();
 
     if (g_failures > 0) {
         std::cerr << "Total de falhas: " << g_failures << "\n";

@@ -1,19 +1,19 @@
-Start testing: Dec 26 18:05 E. South America Standard Time
+Start testing: Dec 29 02:35 E. South America Standard Time
 ----------------------------------------------------------
 1/1 Testing: core_unit_tests
 1/1 Test: core_unit_tests
 Command: "D:/.hander/antigravity/alt-unalzi-dial.project/build/alt_ulanzi_tests.exe"
 Directory: D:/.hander/antigravity/alt-unalzi-dial.project/build
-"core_unit_tests" start time: Dec 26 18:05 E. South America Standard Time
+"core_unit_tests" start time: Dec 29 02:35 E. South America Standard Time
 Output:
 ----------------------------------------------------------
 Todos os testes unitarios passaram com sucesso!
 <end of output>
-Test time =   1.08 sec
+Test time =   1.20 sec
 ----------------------------------------------------------
 Test Passed.
-"core_unit_tests" end time: Dec 26 18:05 E. South America Standard Time
+"core_unit_tests" end time: Dec 29 02:35 E. South America Standard Time
 "core_unit_tests" time elapsed: 00:00:01
 ----------------------------------------------------------
 
-End testing: Dec 26 18:05 E. South America Standard Time
+End testing: Dec 29 02:35 E. South America Standard Time

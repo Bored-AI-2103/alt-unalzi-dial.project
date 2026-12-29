@@ -6,7 +6,7 @@
                    em background, LongPressDetector e execução de ações Windows.
  SAÍDA DE DADOS  : Aplicação residente na bandeja do sistema (traybar).
  SAÍDA DE ERROS  : Código de saída diferente de 0 em erro fatal de inicialização.
- VERSÃO ATUAL    : 1.5
+ VERSÃO ATUAL    : 1.6
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial do host principal Win32 do AltUlanziDial.
@@ -27,6 +27,8 @@
  [v1.5] - Adicionada janela AboutWindow acionada pela opção About do menu da
           traybar (Wave 8).
           Linhas afetadas: 21-26, 94-102, 200-206, 286-290.
+ [v1.6] - Padronizado kAppDisplayName ("Alt-UlanziDial") em tooltips e alertas.
+          Linhas afetadas: 83, 165, 256.
 ================================================================================
 */
 
@@ -85,7 +87,7 @@ public:
             return 1;
         }
 
-        tray_.create(hwnd_, instance_, L"AltUlanziDial — Iniciando...");
+        tray_.create(hwnd_, instance_, std::wstring(kAppDisplayName) + L" — Iniciando...");
 
         ble_.set_manual_mac_address(config_.manual_mac_address);
         ble_.set_event_callback([this](DialEvent ev) {
@@ -176,7 +178,7 @@ private:
                 if (!save_config_file(config_path_, config_)) {
                     MessageBoxW(
                         hwnd_, L"Não foi possível salvar o arquivo de configuração.",
-                        L"AltUlanziDial", MB_ICONERROR | MB_OK);
+                        kAppDisplayName, MB_ICONERROR | MB_OK);
                 }
 
                 set_autostart_enabled(autostart, get_current_exe_path());
@@ -258,7 +260,7 @@ private:
             case kWmBleStatus: {
                 std::unique_ptr<BleStatusInfo> info(reinterpret_cast<BleStatusInfo*>(lp));
                 if (info) {
-                    tray_.set_tooltip(L"AltUlanziDial — " + info->message);
+                    tray_.set_tooltip(std::wstring(kAppDisplayName) + L" — " + info->message);
                     if (info->state != BleConnectionState::Connected) {
                         detector_.reset();
                         KillTimer(hwnd_, kTimerLongPress);

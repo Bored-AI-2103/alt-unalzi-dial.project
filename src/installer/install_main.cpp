@@ -2,14 +2,14 @@
 ================================================================================
  NOME DO ARQUIVO : install_main.cpp
  DESCRIÇÃO       : Instalador nativo C++ Win32 (install.exe) auto-contido para
-                   o AltUlanziDial. Extrai AltUlanziDial.exe e uninstall.exe
+                   o Alt-UlanziDial. Extrai AltUlanziDial.exe e uninstall.exe
                    embutidos via RCDATA, instala por usuário em %LocalAppData%,
                    cria atalhos no Menu Iniciar, registra em Aplicativos
                    Instalados e configura autostart opcional.
  SAÍDA DE DADOS  : Instalação completa em %LocalAppData%\AltUlanziDial (ou
                    pasta escolhida), atalhos .lnk e chaves HKCU.
  SAÍDA DE ERROS  : Código de saída diferente de 0 e MessageBox em caso de erro.
- VERSÃO ATUAL    : 1.2
+ VERSÃO ATUAL    : 1.3
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial do instalador Win32 com payloads RCDATA e suporte /S.
@@ -21,6 +21,9 @@
  [v1.2] - Definido foco inicial no botão Atualizar quando em modo de
           atualização (Wave 7).
           Linhas afetadas: 185-190, 295-305, 425-430.
+ [v1.3] - Padronizado nome "Alt-UlanziDial", foco inicial explícito também em
+          instalação limpa e suporte completo a WM_DPICHANGED multi-monitor.
+          Linhas afetadas: 95-490.
 ================================================================================
 */
 
@@ -35,13 +38,18 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <optional>
 #include <string>
+#include <vector>
 
 namespace altulanzi {
 
 namespace {
 
 constexpr wchar_t kInstallerWndClass[] = L"AltUlanziDial_InstallerWnd";
+constexpr int kClientW = 490;
+constexpr int kClientH = 285;
+
 constexpr int kCtrlPathEdit = 101;
 constexpr int kCtrlBrowseBtn = 102;
 constexpr int kCtrlStartMenuChk = 103;
@@ -76,7 +84,6 @@ bool extract_rcdata_to_file(HINSTANCE instance, int res_id, const std::filesyste
 }
 
 bool perform_install(HINSTANCE instance, const InstallOptions& opts, std::wstring& error_out) {
-    // Encerra instância anterior caso esteja em execução
     stop_running_app_instance(5000);
 
     std::error_code ec;
@@ -103,12 +110,16 @@ bool perform_install(HINSTANCE instance, const InstallOptions& opts, std::wstrin
     if (opts.create_start_menu) {
         const auto sm_dir = get_start_menu_dir();
         if (!sm_dir.empty()) {
+            // Remove atalhos antigos sem hífen caso existam de versões anteriores
+            std::filesystem::remove(sm_dir / L"AltUlanziDial.lnk", ec);
+            std::filesystem::remove(sm_dir / L"Desinstalar AltUlanziDial.lnk", ec);
+
             create_windows_shortcut(
-                sm_dir / L"AltUlanziDial.lnk", app_dst,
+                sm_dir / L"Alt-UlanziDial.lnk", app_dst,
                 L"Controlador nativo para Ulanzi D100H (Dial)", opts.install_dir);
             create_windows_shortcut(
-                sm_dir / L"Desinstalar AltUlanziDial.lnk", uninst_dst,
-                L"Remover AltUlanziDial do sistema", opts.install_dir);
+                sm_dir / L"Desinstalar Alt-UlanziDial.lnk", uninst_dst,
+                L"Remover Alt-UlanziDial do sistema", opts.install_dir);
         }
     }
 
@@ -133,7 +144,8 @@ std::wstring get_edit_text(HWND hwnd) {
 
 bool ask_update_confirmation(
     HWND owner, const std::filesystem::path& existing_dir, const std::wstring& existing_version) {
-    std::wstring msg = L"Foi encontrada uma instalação anterior do AltUlanziDial";
+    std::wstring msg = L"Foi encontrada uma instalação anterior do ";
+    msg += kAppDisplayName;
     if (!existing_version.empty()) {
         msg += L" (v" + existing_version + L")";
     }
@@ -142,8 +154,9 @@ bool ask_update_confirmation(
     msg += kAppVersion;
     msg += L"?\n(Suas configurações salvas serão preservadas.)";
 
+    const std::wstring caption = std::wstring(kAppDisplayName) + L" — Atualizar Instalação";
     return MessageBoxW(
-               owner, msg.c_str(), L"AltUlanziDial — Atualizar Instalação",
+               owner, msg.c_str(), caption.c_str(),
                MB_YESNO | MB_ICONQUESTION | MB_DEFBUTTON1) == IDYES;
 }
 
@@ -155,12 +168,7 @@ public:
           is_update_(existing_.has_value()) {}
 
     int run() {
-        HDC hdc = GetDC(nullptr);
-        if (hdc) {
-            dpi_ = static_cast<UINT>(GetDeviceCaps(hdc, LOGPIXELSX));
-            ReleaseDC(nullptr, hdc);
-        }
-        if (dpi_ == 0) dpi_ = 96;
+        dpi_ = get_dpi_for_window_or_system(nullptr);
 
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof(wc);
@@ -176,16 +184,16 @@ public:
         RegisterClassExW(&wc);
 
         const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT rc{0, 0, sx(490), sx(285)};
-        AdjustWindowRectEx(&rc, style, FALSE, 0);
-        const int w = rc.right - rc.left;
-        const int h = rc.bottom - rc.top;
+        int w = 0;
+        int h = 0;
+        compute_window_size_for_dpi(kClientW, kClientH, style, 0, dpi_, w, h);
         const int x = std::max(0, (GetSystemMetrics(SM_CXSCREEN) - w) / 2);
         const int y = std::max(0, (GetSystemMetrics(SM_CYSCREEN) - h) / 2);
 
-        const wchar_t* caption = is_update_ ? L"Atualizar AltUlanziDial" : L"Instalar AltUlanziDial";
+        const std::wstring caption =
+            (is_update_ ? L"Atualizar " : L"Instalar ") + std::wstring(kAppDisplayName);
         hwnd_ = CreateWindowExW(
-            0, kInstallerWndClass, caption,
+            0, kInstallerWndClass, caption.c_str(),
             style, x, y, w, h, nullptr, nullptr, instance_, this);
         if (!hwnd_) return 1;
 
@@ -193,6 +201,8 @@ public:
         UpdateWindow(hwnd_);
         if (is_update_ && btn_install_) {
             SetFocus(btn_install_);
+        } else if (path_edit_) {
+            SetFocus(path_edit_);
         }
 
         MSG msg{};
@@ -205,6 +215,15 @@ public:
     }
 
 private:
+    struct LayoutItem {
+        HWND hwnd = nullptr;
+        int x = 0;
+        int y = 0;
+        int w = 0;
+        int h = 0;
+        bool title = false;
+    };
+
     int sx(int px) const { return MulDiv(px, static_cast<int>(dpi_), 96); }
 
     static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -220,7 +239,10 @@ private:
         return self ? self->handle_message(msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
     }
 
-    void create_controls() {
+    void recreate_fonts() {
+        HFONT old_f = font_;
+        HFONT old_t = title_font_;
+
         LOGFONTW lf{};
         lf.lfHeight = -MulDiv(9, static_cast<int>(dpi_), 72);
         lf.lfWeight = FW_NORMAL;
@@ -232,18 +254,45 @@ private:
         lf.lfWeight = FW_SEMIBOLD;
         title_font_ = CreateFontIndirectW(&lf);
 
-        auto label = [&](const wchar_t* text, int x, int y, int w, int h, HFONT f) {
+        if (old_f) DeleteObject(old_f);
+        if (old_t) DeleteObject(old_t);
+    }
+
+    void relayout_controls() {
+        for (const auto& item : layout_items_) {
+            if (!item.hwnd) continue;
+            SetWindowPos(
+                item.hwnd, nullptr, sx(item.x), sx(item.y), sx(item.w), sx(item.h),
+                SWP_NOZORDER | SWP_NOACTIVATE);
+            SendMessageW(
+                item.hwnd, WM_SETFONT,
+                reinterpret_cast<WPARAM>(item.title ? title_font_ : font_), TRUE);
+        }
+    }
+
+    void create_controls() {
+        dpi_ = get_dpi_for_window_or_system(hwnd_);
+        layout_items_.clear();
+        recreate_fonts();
+
+        auto track = [&](HWND h, int x, int y, int w, int h_px, bool is_title = false) {
+            if (h) layout_items_.push_back(LayoutItem{h, x, y, w, h_px, is_title});
+            return h;
+        };
+
+        auto label = [&](const wchar_t* text, int x, int y, int w, int h, bool is_title = false) {
             HWND lbl = CreateWindowExW(
                 0, L"STATIC", text, WS_CHILD | WS_VISIBLE | SS_LEFT,
                 sx(x), sx(y), sx(w), sx(h), hwnd_, nullptr, instance_, nullptr);
-            SendMessageW(lbl, WM_SETFONT, reinterpret_cast<WPARAM>(f), TRUE);
-            return lbl;
+            SendMessageW(
+                lbl, WM_SETFONT, reinterpret_cast<WPARAM>(is_title ? title_font_ : font_), TRUE);
+            return track(lbl, x, y, w, h, is_title);
         };
 
         const std::wstring heading =
-            (is_update_ ? L"Atualização do AltUlanziDial v" : L"Instalação do AltUlanziDial v") +
-            std::wstring(kAppVersion);
-        label(heading.c_str(), 18, 14, 450, 26, title_font_);
+            (is_update_ ? L"Atualização do " : L"Instalação do ") +
+            std::wstring(kAppDisplayName) + L" v" + std::wstring(kAppVersion);
+        label(heading.c_str(), 18, 14, 450, 26, true);
 
         const wchar_t* subtitle =
             is_update_
@@ -251,31 +300,37 @@ private:
                   L"suas configurações salvas."
                 : L"Instala o controlador nativo do Ulanzi D100H para o usuário atual (sem exigir "
                   L"permissão de administrador).";
-        label(subtitle, 18, 44, 454, 34, font_);
+        label(subtitle, 18, 44, 454, 34, false);
 
         const std::filesystem::path initial_dir =
             existing_.has_value() ? existing_->install_dir : get_default_install_dir();
 
-        label(L"Pasta de destino:", 18, 86, 200, 18, font_);
-        path_edit_ = CreateWindowExW(
-            WS_EX_CLIENTEDGE, L"EDIT", initial_dir.c_str(),
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
-            sx(18), sx(106), sx(368), sx(24), hwnd_,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlPathEdit)), instance_, nullptr);
+        label(L"Pasta de destino:", 18, 86, 200, 18, false);
+        path_edit_ = track(
+            CreateWindowExW(
+                WS_EX_CLIENTEDGE, L"EDIT", initial_dir.c_str(),
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+                sx(18), sx(106), sx(368), sx(24), hwnd_,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlPathEdit)), instance_, nullptr),
+            18, 106, 368, 24);
         SendMessageW(path_edit_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
 
-        HWND btn_browse = CreateWindowExW(
-            0, L"BUTTON", L"Procurar...",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-            sx(392), sx(105), sx(80), sx(26), hwnd_,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlBrowseBtn)), instance_, nullptr);
+        HWND btn_browse = track(
+            CreateWindowExW(
+                0, L"BUTTON", L"Procurar...",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                sx(392), sx(105), sx(80), sx(26), hwnd_,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlBrowseBtn)), instance_, nullptr),
+            392, 105, 80, 26);
         SendMessageW(btn_browse, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
 
         auto checkbox = [&](const wchar_t* text, int y, int id, bool checked) {
-            HWND cb = CreateWindowExW(
-                0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-                sx(18), sx(y), sx(420), sx(22), hwnd_,
-                reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance_, nullptr);
+            HWND cb = track(
+                CreateWindowExW(
+                    0, L"BUTTON", text, WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+                    sx(18), sx(y), sx(440), sx(22), hwnd_,
+                    reinterpret_cast<HMENU>(static_cast<INT_PTR>(id)), instance_, nullptr),
+                18, y, 440, 22);
             SendMessageW(cb, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
             SendMessageW(cb, BM_SETCHECK, checked ? BST_CHECKED : BST_UNCHECKED, 0);
             return cb;
@@ -285,30 +340,37 @@ private:
         chk_start_menu_ = checkbox(L"Criar atalho no Menu Iniciar", 144, kCtrlStartMenuChk, true);
         chk_autostart_ = checkbox(
             L"Iniciar automaticamente com o Windows", 170, kCtrlAutostartChk, default_autostart);
-        chk_launch_ = checkbox(
-            is_update_ ? L"Iniciar o AltUlanziDial ao concluir a atualização"
-                       : L"Iniciar o AltUlanziDial ao concluir a instalação",
-            196, kCtrlLaunchChk, true);
+        const std::wstring launch_lbl =
+            L"Iniciar o " + std::wstring(kAppDisplayName) +
+            (is_update_ ? L" ao concluir a atualização" : L" ao concluir a instalação");
+        chk_launch_ = checkbox(launch_lbl.c_str(), 196, kCtrlLaunchChk, true);
 
-        btn_install_ = CreateWindowExW(
-            0, L"BUTTON", is_update_ ? L"Atualizar" : L"Instalar",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-            sx(274), sx(238), sx(96), sx(30), hwnd_,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlInstallBtn)), instance_, nullptr);
+        btn_install_ = track(
+            CreateWindowExW(
+                0, L"BUTTON", is_update_ ? L"Atualizar" : L"Instalar",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                sx(274), sx(238), sx(96), sx(30), hwnd_,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlInstallBtn)), instance_,
+                nullptr),
+            274, 238, 96, 30);
         SendMessageW(btn_install_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
 
-        HWND btn_cancel = CreateWindowExW(
-            0, L"BUTTON", L"Cancelar",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-            sx(376), sx(238), sx(96), sx(30), hwnd_,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlCancelBtn)), instance_, nullptr);
+        HWND btn_cancel = track(
+            CreateWindowExW(
+                0, L"BUTTON", L"Cancelar",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                sx(376), sx(238), sx(96), sx(30), hwnd_,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlCancelBtn)), instance_, nullptr),
+            376, 238, 96, 30);
         SendMessageW(btn_cancel, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
     }
 
     void browse_folder() {
         BROWSEINFOW bi{};
         bi.hwndOwner = hwnd_;
-        bi.lpszTitle = L"Selecione a pasta de instalação do AltUlanziDial:";
+        const std::wstring prompt =
+            L"Selecione a pasta de instalação do " + std::wstring(kAppDisplayName) + L":";
+        bi.lpszTitle = prompt.c_str();
         bi.ulFlags = BIF_RETURNONLYFSDIRS | BIF_NEWDIALOGSTYLE;
         PIDLIST_ABSOLUTE pidl = SHBrowseForFolderW(&bi);
         if (pidl) {
@@ -330,6 +392,24 @@ private:
                 create_controls();
                 return 0;
 
+            case WM_DPICHANGED: {
+                const UINT new_dpi = HIWORD(wp);
+                if (new_dpi > 0) dpi_ = new_dpi;
+                recreate_fonts();
+                const RECT* suggested = reinterpret_cast<const RECT*>(lp);
+                const DWORD style = static_cast<DWORD>(GetWindowLongW(hwnd_, GWL_STYLE));
+                const DWORD ex_style = static_cast<DWORD>(GetWindowLongW(hwnd_, GWL_EXSTYLE));
+                int win_w = 0;
+                int win_h = 0;
+                compute_window_size_for_dpi(kClientW, kClientH, style, ex_style, dpi_, win_w, win_h);
+                const int x = suggested ? suggested->left : 0;
+                const int y = suggested ? suggested->top : 0;
+                SetWindowPos(hwnd_, nullptr, x, y, win_w, win_h, SWP_NOZORDER | SWP_NOACTIVATE);
+                relayout_controls();
+                InvalidateRect(hwnd_, nullptr, TRUE);
+                return 0;
+            }
+
             case WM_COMMAND:
                 switch (LOWORD(wp)) {
                     case kCtrlBrowseBtn:
@@ -343,8 +423,6 @@ private:
                             opts.install_dir = get_default_install_dir();
                         }
 
-                        // Caso o usuário tenha escolhido outra pasta que já possui o app instalado,
-                        // solicita confirmação antes de sobrescrever/atualizar.
                         bool same_as_confirmed = false;
                         if (existing_.has_value()) {
                             std::error_code eq_ec;
@@ -368,13 +446,15 @@ private:
                         std::wstring err;
                         if (perform_install(instance_, opts, err)) {
                             const std::wstring ok_msg =
-                                (is_update_ ? L"AltUlanziDial atualizado com sucesso em:\n"
-                                            : L"AltUlanziDial instalado com sucesso em:\n") +
+                                std::wstring(kAppDisplayName) +
+                                (is_update_ ? L" atualizado com sucesso em:\n"
+                                            : L" instalado com sucesso em:\n") +
                                 opts.install_dir.wstring();
+                            const std::wstring ok_cap =
+                                (is_update_ ? L"Atualizar " : L"Instalar ") +
+                                std::wstring(kAppDisplayName);
                             MessageBoxW(
-                                hwnd_, ok_msg.c_str(),
-                                is_update_ ? L"Atualizar AltUlanziDial" : L"Instalar AltUlanziDial",
-                                MB_ICONINFORMATION | MB_OK);
+                                hwnd_, ok_msg.c_str(), ok_cap.c_str(), MB_ICONINFORMATION | MB_OK);
                             exit_code_ = 0;
                             DestroyWindow(hwnd_);
                         } else {
@@ -400,6 +480,7 @@ private:
                 return 0;
 
             case WM_DESTROY:
+                layout_items_.clear();
                 if (font_) DeleteObject(font_);
                 if (title_font_) DeleteObject(title_font_);
                 PostQuitMessage(exit_code_);
@@ -420,6 +501,7 @@ private:
     UINT dpi_ = 96;
     int exit_code_ = 0;
 
+    std::vector<LayoutItem> layout_items_;
     HWND path_edit_ = nullptr;
     HWND chk_start_menu_ = nullptr;
     HWND chk_autostart_ = nullptr;
@@ -439,8 +521,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmd_line, int) {
 
     const HRESULT co_hr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
 
-    // Suporte a instalação silenciosa (/S) com destino opcional (/D=C:\caminho)
-    if (cmd_line && (wcsstr(cmd_line, L"/S") || wcsstr(cmd_line, L"/s") || wcsstr(cmd_line, L"--silent"))) {
+    if (cmd_line &&
+        (wcsstr(cmd_line, L"/S") || wcsstr(cmd_line, L"/s") || wcsstr(cmd_line, L"--silent"))) {
         altulanzi::InstallOptions opts;
         if (const auto existing = altulanzi::detect_existing_installation(); existing.has_value()) {
             opts.install_dir = existing->install_dir;

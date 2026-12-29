@@ -6,7 +6,7 @@
                    toque longo, MAC opcional, autostart e status BLE ao vivo.
  SAÍDA DE DADOS  : Dispara SaveCallback e ReconnectCallback para o host principal.
  SAÍDA DE ERROS  : Clamp de long_press_ms dentro dos limites seguros (200..3000 ms).
- VERSÃO ATUAL    : 1.1
+ VERSÃO ATUAL    : 1.2
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial da janela de configuração nativa Win32.
@@ -15,12 +15,16 @@
           "Custom Name" e suporte completo a WM_DPICHANGED entre monitores
           (Wave 7).
           Linhas afetadas: 33-38, 102-260, 345-415.
+ [v1.2] - Padronizado título "Alt-UlanziDial" e adotado AdjustWindowRectExForDpi
+          + GetDpiForWindow via win_utils para precisão multi-monitor.
+          Linhas afetadas: 22-26, 62-72, 100-140, 455-485.
 ================================================================================
 */
 
 #include "config_window.h"
 
 #include "app_constants.h"
+#include "win_utils.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -62,16 +66,6 @@ std::wstring get_window_text(HWND hwnd) {
     return text;
 }
 
-UINT query_system_dpi() {
-    HDC hdc = GetDC(nullptr);
-    UINT dpi = 96;
-    if (hdc) {
-        dpi = static_cast<UINT>(GetDeviceCaps(hdc, LOGPIXELSX));
-        ReleaseDC(nullptr, hdc);
-    }
-    return dpi ? dpi : 96;
-}
-
 }  // namespace
 
 ConfigWindow::~ConfigWindow() {
@@ -104,7 +98,7 @@ void ConfigWindow::show(
     instance_ = instance;
     initial_config_ = current_config;
     initial_autostart_ = autostart_enabled;
-    dpi_ = query_system_dpi();
+    dpi_ = get_dpi_for_window_or_system(nullptr);
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -120,18 +114,19 @@ void ConfigWindow::show(
     RegisterClassExW(&wc);
 
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-    RECT rc{0, 0, sx(kClientWidthPx), sx(kClientHeightPx)};
-    AdjustWindowRectEx(&rc, style, FALSE, 0);
-    const int win_w = rc.right - rc.left;
-    const int win_h = rc.bottom - rc.top;
+    int win_w = 0;
+    int win_h = 0;
+    compute_window_size_for_dpi(kClientWidthPx, kClientHeightPx, style, 0, dpi_, win_w, win_h);
 
     const int screen_w = GetSystemMetrics(SM_CXSCREEN);
     const int screen_h = GetSystemMetrics(SM_CYSCREEN);
     const int pos_x = std::max(0, (screen_w - win_w) / 2);
     const int pos_y = std::max(0, (screen_h - win_h) / 2);
 
+    const std::wstring title =
+        std::wstring(kAppDisplayName) + L" — Configurar Botões e Dial";
     hwnd_ = CreateWindowExW(
-        0, kConfigWindowClass, L"AltUlanziDial — Configurar Botões e Dial",
+        0, kConfigWindowClass, title.c_str(),
         style, pos_x, pos_y, win_w, win_h, nullptr, nullptr, instance_, this);
 
     if (hwnd_) {
@@ -198,6 +193,7 @@ void ConfigWindow::relayout_controls() {
 }
 
 void ConfigWindow::create_controls() {
+    dpi_ = get_dpi_for_window_or_system(hwnd_);
     layout_items_.clear();
     recreate_fonts();
 
@@ -438,7 +434,7 @@ LRESULT ConfigWindow::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
                             hwnd_,
                             L"Endereço MAC inválido. Use o formato AA:BB:CC:DD:EE:FF ou deixe "
                             L"em branco para detecção automática.",
-                            L"AltUlanziDial", MB_ICONWARNING | MB_OK);
+                            kAppDisplayName, MB_ICONWARNING | MB_OK);
                         return 0;
                     }
                     if (on_save_) on_save_(updated, autostart);
@@ -465,10 +461,10 @@ LRESULT ConfigWindow::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             const RECT* suggested = reinterpret_cast<const RECT*>(lp);
             const DWORD style = static_cast<DWORD>(GetWindowLongW(hwnd_, GWL_STYLE));
             const DWORD ex_style = static_cast<DWORD>(GetWindowLongW(hwnd_, GWL_EXSTYLE));
-            RECT rc{0, 0, sx(kClientWidthPx), sx(kClientHeightPx)};
-            AdjustWindowRectEx(&rc, style, FALSE, ex_style);
-            const int win_w = rc.right - rc.left;
-            const int win_h = rc.bottom - rc.top;
+            int win_w = 0;
+            int win_h = 0;
+            compute_window_size_for_dpi(
+                kClientWidthPx, kClientHeightPx, style, ex_style, dpi_, win_w, win_h);
             const int x = suggested ? suggested->left : 0;
             const int y = suggested ? suggested->top : 0;
             SetWindowPos(hwnd_, nullptr, x, y, win_w, win_h, SWP_NOZORDER | SWP_NOACTIVATE);

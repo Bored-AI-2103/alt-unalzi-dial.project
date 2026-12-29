@@ -1,17 +1,18 @@
-# AltUlanziDial (C++ Win32)
+# Alt-UlanziDial (C++ Win32)
 
-Controlador nativo, leve e sem dependências externas para o **Ulanzi D100H (Dial)** no Windows 10/11, baseado no protocolo BLE/TEA validado em `ulanzi_dial.py`.
+Controlador nativo, leve e sem dependências externas para o **Ulanzi D100H (Dial)** no Windows 10/11, desenvolvido por **Bored-AI-2103** com base no protocolo BLE/TEA validado em `python/ulanzi_dial.py`.
 
 ---
 
 ## Recursos
-- **Execução discreta na Traybar:** Ícone próprio (`visual-identity/ulanzi-dial-tray.ico`) na bandeja do sistema com tooltip de status BLE e menu (**Configurar...**, **About...** e **Sair**) ativado ao clicar com o botão direito do mouse, além do ícone da aplicação (`visual-identity/ulanzi-dial-app.ico`) nos executáveis, janelas e atalhos.
+- **Execução discreta na Traybar:** Ícone próprio (`visual-identity/ulanzi-dial-tray.ico`) na bandeja do sistema com tooltip de status BLE e menu (**Configurar...**, **About** e **Sair**) ativado ao clicar com o botão direito do mouse (ancorado fora da barra de tarefas em setups single e multi-monitor; clique esquerdo sem ação).
 - **Remapeamento completo dos 10 comandos do Dial (`0x01`–`0x0A`):**
-  - Rótulos editáveis pelo usuário.
-  - **Ação Curta** e **Ação Longa** configuráveis para os botões suportados (tempo padrão `600 ms`, ajustável entre `200` e `3000 ms`).
+  - Coluna `ID` no formato `"Descrição (ID)"` e coluna **Custom Name** editável pelo usuário.
+  - **Ação Curta / Giro** e **Ação Longa** configuráveis para os botões suportados (tempo padrão `600 ms`, ajustável entre `200` e `3000 ms`).
   - Captura ao vivo de atalhos de teclado (`Ctrl`/`Alt`/`Shift`/`Win` + tecla) ou seleção rápida de funções de mídia/sistema do Windows (**Volume +**, **Volume -**, **Mutar Áudio**, **Play/Pause**, **Parar**, **Próxima Faixa**, **Faixa Anterior**, **Bloquear Tela**).
-- **BLE nativo com reconexão automática:** Descobre o Dial pareado no Windows sem subprocessos, mantém heartbeat TEA a cada 1 s e reconecta automaticamente ao sair de standby.
-- **Instalação limpa por usuário (sem UAC):** `install.exe` auto-contido e `uninstall.exe` nativos em C++ Win32, com atalhos no Menu Iniciar, entrada em *Aplicativos Instalados* e autostart opcional com o Windows.
+- **BLE nativo estável com reconexão inteligente:** Conecta diretamente ao serviço `0x1971` com `IGattSession` (`MaintainConnection`), mantém heartbeat TEA a cada 1 s, aplica retentativas tolerantes pós-boot, backoff progressivo e fallback automático via scan BLE (`BluetoothLEAdvertisementWatcher`) quando o Dial troca de endereço MAC.
+- **DPI Multi-Monitor (`PerMonitorV2`):** Todas as janelas (*Configurar*, *About*, *Instalador* e *Desinstalador*) reescalam fontes, controles e bordas (`AdjustWindowRectExForDpi`) ao alternar entre monitores.
+- **Instalação e atualização limpas por usuário (sem UAC):** `dist/install.exe` (acionável também por `i.bat`) e `uninstall.exe` nativos em C++ Win32, com detecção de versão anterior (foco automático em **Atualizar**), atalhos no Menu Iniciar, registro em *Aplicativos Instalados* e autostart opcional com o Windows.
 
 ---
 
@@ -23,9 +24,9 @@ Controlador nativo, leve e sem dependências externas para o **Ulanzi D100H (Dia
 ---
 
 ## Como Instalar e Desinstalar
-- **Instalar / Atualizar:** Execute `build\install.exe` e siga o assistente (instalação padrão em `%LocalAppData%\AltUlanziDial`). Caso já exista uma versão anterior instalada, o instalador pergunta se deseja atualizar preservando a pasta, o autostart e suas configurações salvas.
+- **Instalar / Atualizar:** Execute `i.bat` na raiz do projeto (ou diretamente `dist\install.exe`) e siga o assistente (instalação padrão em `%LocalAppData%\AltUlanziDial`). Caso já exista uma versão anterior instalada, o instalador pergunta se deseja atualizar preservando a pasta, o autostart e suas configurações salvas, abrindo com o foco direto no botão **Atualizar**.
   - Modo silencioso opcional: `install.exe /S` (aceita `/D=<pasta>`, `/NOSTARTMENU`, `/NOAUTOSTART`).
-- **Desinstalar:** Use *Configurações → Aplicativos Instalados → AltUlanziDial* ou execute `uninstall.exe` na pasta instalada (ou pelo atalho do Menu Iniciar).
+- **Desinstalar:** Use *Configurações → Aplicativos Instalados → Alt-UlanziDial* ou execute `uninstall.exe` na pasta instalada (ou pelo atalho do Menu Iniciar).
   - Modo silencioso opcional: `uninstall.exe /S` (adicione `/REMOVECONFIG` para apagar também `%AppData%\AltUlanziDial\config.ini`).
 
 ---
@@ -37,25 +38,25 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-Binários gerados em `build/`:
-- `AltUlanziDial.exe` — Aplicativo principal (traybar + configuração + BLE)
-- `uninstall.exe` — Desinstalador nativo
-- `install.exe` — Instalador nativo auto-contido (embute `AltUlanziDial.exe` e `uninstall.exe`)
-- `alt_ulanzi_tests.exe` — Suíte de testes unitários
+Binários gerados em `build/` e publicados automaticamente em `dist/`:
+- `dist/install.exe` — Instalador nativo auto-contido (pronto para uso com `i.bat`)
+- `dist/AltUlanziDial.exe` — Aplicativo principal (traybar + configuração + About + BLE)
+- `dist/uninstall.exe` — Desinstalador nativo
+- `build/alt_ulanzi_tests.exe` — Suíte de testes unitários
 
 ---
 
 ## Mapeamento Padrão de Fábrica
 
-| ID | Botão | Toque Curto | Toque Longo |
-|----|-------|-------------|-------------|
-| `0x01` | Superior Esquerda | Mídia: Faixa Anterior | *(Nenhuma)* |
-| `0x02` | Superior Meio | Mídia: Play / Pause | Sistema: Bloquear Tela |
-| `0x03` | Superior Direita | Mídia: Próxima Faixa | *(Nenhuma)* |
-| `0x04` | Lateral Esquerda Cima | `Ctrl+V` | *(Nenhuma)* |
-| `0x05` | Lateral Direita Cima | `Ctrl+Y` | *(Nenhuma)* |
-| `0x06` | Lateral Esquerda Baixo | `Ctrl+C` | *(Nenhuma)* |
-| `0x07` | Clique do Dial | Mídia: Mutar Áudio | *Não suportado* |
-| `0x08` | Lateral Direita Baixo | `Ctrl+Z` | *(Nenhuma)* |
-| `0x09` | Giro Anti-Horário | Mídia: Volume - | *Não suportado* |
-| `0x0A` | Giro Horário | Mídia: Volume + | *Não suportado* |
+| ID | Custom Name Padrão | Ação Curta / Giro | Ação Longa |
+|----|--------------------|-------------------|------------|
+| `Superior Esquerda (0x01)` | Superior Esquerda | Mídia: Faixa Anterior | *(Nenhuma)* |
+| `Superior Meio (0x02)` | Superior Meio | Mídia: Play / Pause | Sistema: Bloquear Tela |
+| `Superior Direita (0x03)` | Superior Direita | Mídia: Próxima Faixa | *(Nenhuma)* |
+| `Lateral Esquerda Cima (0x04)` | Lateral Esquerda Cima | `Ctrl+V` | *(Nenhuma)* |
+| `Lateral Direita Cima (0x05)` | Lateral Direita Cima | `Ctrl+Y` | *(Nenhuma)* |
+| `Lateral Esquerda Baixo (0x06)` | Lateral Esquerda Baixo | `Ctrl+C` | *(Nenhuma)* |
+| `Clique do Dial (0x07)` | Clique do Dial | Mídia: Mutar Áudio | *Não suportado* |
+| `Lateral Direita Baixo (0x08)` | Lateral Direita Baixo | `Ctrl+Z` | *(Nenhuma)* |
+| `Giro Anti-Horário (0x09)` | Giro Anti-Horário | Mídia: Volume - | *Não suportado* |
+| `Giro Horário (0x0A)` | Giro Horário | Mídia: Volume + | *Não suportado* |

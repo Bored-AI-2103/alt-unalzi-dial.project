@@ -2,12 +2,12 @@
 ================================================================================
  NOME DO ARQUIVO : uninstall_main.cpp
  DESCRIÇÃO       : Desinstalador nativo C++ Win32 (uninstall.exe) do
-                   AltUlanziDial. Encerra o processo em execução, remove chaves
+                   Alt-UlanziDial. Encerra o processo em execução, remove chaves
                    de Registro, atalhos do Menu Iniciar, arquivos instalados,
                    configurações (opcional) e agenda auto-exclusão limpa.
  SAÍDA DE DADOS  : Remoção completa da instalação do usuário.
  SAÍDA DE ERROS  : Código de saída diferente de 0 em erro ou cancelamento.
- VERSÃO ATUAL    : 1.1
+ VERSÃO ATUAL    : 1.2
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial do desinstalador Win32 com auto-exclusão segura e /S.
@@ -15,6 +15,9 @@
  [v1.1] - Reutilizada detect_existing_installation() de win_utils.h para evitar
           duplicação na leitura da chave Uninstall (Wave 3).
           Linhas afetadas: 38-55.
+ [v1.2] - Padronizado nome "Alt-UlanziDial", foco inicial explícito e suporte
+          completo a WM_DPICHANGED multi-monitor.
+          Linhas afetadas: 120-310.
 ================================================================================
 */
 
@@ -27,12 +30,16 @@
 #include <algorithm>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace altulanzi {
 
 namespace {
 
 constexpr wchar_t kUninstallerWndClass[] = L"AltUlanziDial_UninstallerWnd";
+constexpr int kClientW = 460;
+constexpr int kClientH = 210;
+
 constexpr int kCtrlRemoveConfigChk = 101;
 constexpr int kCtrlUninstallBtn = 102;
 constexpr int kCtrlCancelBtn = 103;
@@ -51,7 +58,6 @@ std::filesystem::path detect_install_dir() {
 
 void schedule_self_delete(
     const std::filesystem::path& self_exe, const std::filesystem::path& install_dir) {
-    // Agenda exclusão após este processo encerrar (sem exibir janela de console)
     const std::wstring cmd = L"cmd.exe /c ping -n 2 127.0.0.1 >nul & del /f /q \"" +
                              self_exe.wstring() + L"\" & rmdir \"" + install_dir.wstring() + L"\"";
 
@@ -124,12 +130,7 @@ public:
     explicit UninstallerWindow(HINSTANCE instance) : instance_(instance) {}
 
     int run() {
-        HDC hdc = GetDC(nullptr);
-        if (hdc) {
-            dpi_ = static_cast<UINT>(GetDeviceCaps(hdc, LOGPIXELSX));
-            ReleaseDC(nullptr, hdc);
-        }
-        if (dpi_ == 0) dpi_ = 96;
+        dpi_ = get_dpi_for_window_or_system(nullptr);
 
         WNDCLASSEXW wc{};
         wc.cbSize = sizeof(wc);
@@ -145,20 +146,23 @@ public:
         RegisterClassExW(&wc);
 
         const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX;
-        RECT rc{0, 0, sx(460), sx(210)};
-        AdjustWindowRectEx(&rc, style, FALSE, 0);
-        const int w = rc.right - rc.left;
-        const int h = rc.bottom - rc.top;
+        int w = 0;
+        int h = 0;
+        compute_window_size_for_dpi(kClientW, kClientH, style, 0, dpi_, w, h);
         const int x = std::max(0, (GetSystemMetrics(SM_CXSCREEN) - w) / 2);
         const int y = std::max(0, (GetSystemMetrics(SM_CYSCREEN) - h) / 2);
 
+        const std::wstring caption = L"Desinstalar " + std::wstring(kAppDisplayName);
         hwnd_ = CreateWindowExW(
-            0, kUninstallerWndClass, L"Desinstalar AltUlanziDial",
+            0, kUninstallerWndClass, caption.c_str(),
             style, x, y, w, h, nullptr, nullptr, instance_, this);
         if (!hwnd_) return 1;
 
         ShowWindow(hwnd_, SW_SHOW);
         UpdateWindow(hwnd_);
+        if (btn_cancel_) {
+            SetFocus(btn_cancel_);
+        }
 
         MSG msg{};
         while (GetMessageW(&msg, nullptr, 0, 0) > 0) {
@@ -170,6 +174,15 @@ public:
     }
 
 private:
+    struct LayoutItem {
+        HWND hwnd = nullptr;
+        int x = 0;
+        int y = 0;
+        int w = 0;
+        int h = 0;
+        bool title = false;
+    };
+
     int sx(int px) const { return MulDiv(px, static_cast<int>(dpi_), 96); }
 
     static LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
@@ -185,7 +198,10 @@ private:
         return self ? self->handle_message(msg, wp, lp) : DefWindowProcW(hwnd, msg, wp, lp);
     }
 
-    void create_controls() {
+    void recreate_fonts() {
+        HFONT old_f = font_;
+        HFONT old_t = title_font_;
+
         LOGFONTW lf{};
         lf.lfHeight = -MulDiv(9, static_cast<int>(dpi_), 72);
         lf.lfWeight = FW_NORMAL;
@@ -197,41 +213,76 @@ private:
         lf.lfWeight = FW_SEMIBOLD;
         title_font_ = CreateFontIndirectW(&lf);
 
-        auto label = [&](const wchar_t* text, int x, int y, int w, int h, HFONT f) {
+        if (old_f) DeleteObject(old_f);
+        if (old_t) DeleteObject(old_t);
+    }
+
+    void relayout_controls() {
+        for (const auto& item : layout_items_) {
+            if (!item.hwnd) continue;
+            SetWindowPos(
+                item.hwnd, nullptr, sx(item.x), sx(item.y), sx(item.w), sx(item.h),
+                SWP_NOZORDER | SWP_NOACTIVATE);
+            SendMessageW(
+                item.hwnd, WM_SETFONT,
+                reinterpret_cast<WPARAM>(item.title ? title_font_ : font_), TRUE);
+        }
+    }
+
+    void create_controls() {
+        dpi_ = get_dpi_for_window_or_system(hwnd_);
+        layout_items_.clear();
+        recreate_fonts();
+
+        auto track = [&](HWND h, int x, int y, int w, int h_px, bool is_title = false) {
+            if (h) layout_items_.push_back(LayoutItem{h, x, y, w, h_px, is_title});
+            return h;
+        };
+
+        auto label = [&](const wchar_t* text, int x, int y, int w, int h, bool is_title = false) {
             HWND lbl = CreateWindowExW(
                 0, L"STATIC", text, WS_CHILD | WS_VISIBLE | SS_LEFT,
                 sx(x), sx(y), sx(w), sx(h), hwnd_, nullptr, instance_, nullptr);
-            SendMessageW(lbl, WM_SETFONT, reinterpret_cast<WPARAM>(f), TRUE);
-            return lbl;
+            SendMessageW(
+                lbl, WM_SETFONT, reinterpret_cast<WPARAM>(is_title ? title_font_ : font_), TRUE);
+            return track(lbl, x, y, w, h, is_title);
         };
 
         const std::wstring dir = detect_install_dir().wstring();
-        label(L"Desinstalar AltUlanziDial", 18, 14, 420, 26, title_font_);
+        const std::wstring heading = L"Desinstalar " + std::wstring(kAppDisplayName);
+        label(heading.c_str(), 18, 14, 420, 26, true);
         label(
             (L"O aplicativo será encerrado e removido de:\n" + dir).c_str(),
-            18, 46, 424, 44, font_);
+            18, 46, 424, 44, false);
 
-        chk_remove_cfg_ = CreateWindowExW(
-            0, L"BUTTON", L"Remover também minhas configurações salvas (config.ini)",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
-            sx(18), sx(106), sx(420), sx(24), hwnd_,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlRemoveConfigChk)), instance_,
-            nullptr);
+        chk_remove_cfg_ = track(
+            CreateWindowExW(
+                0, L"BUTTON", L"Remover também minhas configurações salvas (config.ini)",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+                sx(18), sx(106), sx(420), sx(24), hwnd_,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlRemoveConfigChk)), instance_,
+                nullptr),
+            18, 106, 420, 24);
         SendMessageW(chk_remove_cfg_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
 
-        HWND btn_uninst = CreateWindowExW(
-            0, L"BUTTON", L"Desinstalar",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
-            sx(242), sx(160), sx(98), sx(30), hwnd_,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlUninstallBtn)), instance_, nullptr);
+        HWND btn_uninst = track(
+            CreateWindowExW(
+                0, L"BUTTON", L"Desinstalar",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                sx(242), sx(160), sx(98), sx(30), hwnd_,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlUninstallBtn)), instance_,
+                nullptr),
+            242, 160, 98, 30);
         SendMessageW(btn_uninst, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
 
-        HWND btn_cancel = CreateWindowExW(
-            0, L"BUTTON", L"Cancelar",
-            WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
-            sx(346), sx(160), sx(96), sx(30), hwnd_,
-            reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlCancelBtn)), instance_, nullptr);
-        SendMessageW(btn_cancel, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
+        btn_cancel_ = track(
+            CreateWindowExW(
+                0, L"BUTTON", L"Cancelar",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_DEFPUSHBUTTON,
+                sx(346), sx(160), sx(96), sx(30), hwnd_,
+                reinterpret_cast<HMENU>(static_cast<INT_PTR>(kCtrlCancelBtn)), instance_, nullptr),
+            346, 160, 96, 30);
+        SendMessageW(btn_cancel_, WM_SETFONT, reinterpret_cast<WPARAM>(font_), TRUE);
     }
 
     LRESULT handle_message(UINT msg, WPARAM wp, LPARAM lp) {
@@ -240,14 +291,33 @@ private:
                 create_controls();
                 return 0;
 
+            case WM_DPICHANGED: {
+                const UINT new_dpi = HIWORD(wp);
+                if (new_dpi > 0) dpi_ = new_dpi;
+                recreate_fonts();
+                const RECT* suggested = reinterpret_cast<const RECT*>(lp);
+                const DWORD style = static_cast<DWORD>(GetWindowLongW(hwnd_, GWL_STYLE));
+                const DWORD ex_style = static_cast<DWORD>(GetWindowLongW(hwnd_, GWL_EXSTYLE));
+                int win_w = 0;
+                int win_h = 0;
+                compute_window_size_for_dpi(kClientW, kClientH, style, ex_style, dpi_, win_w, win_h);
+                const int x = suggested ? suggested->left : 0;
+                const int y = suggested ? suggested->top : 0;
+                SetWindowPos(hwnd_, nullptr, x, y, win_w, win_h, SWP_NOZORDER | SWP_NOACTIVATE);
+                relayout_controls();
+                InvalidateRect(hwnd_, nullptr, TRUE);
+                return 0;
+            }
+
             case WM_COMMAND:
                 if (LOWORD(wp) == kCtrlUninstallBtn) {
                     const bool rm_cfg =
                         SendMessageW(chk_remove_cfg_, BM_GETCHECK, 0, 0) == BST_CHECKED;
                     perform_uninstall(rm_cfg, true);
-                    MessageBoxW(
-                        hwnd_, L"AltUlanziDial foi desinstalado com sucesso.",
-                        L"Desinstalar AltUlanziDial", MB_ICONINFORMATION | MB_OK);
+                    const std::wstring msg_ok =
+                        std::wstring(kAppDisplayName) + L" foi desinstalado com sucesso.";
+                    const std::wstring cap_ok = L"Desinstalar " + std::wstring(kAppDisplayName);
+                    MessageBoxW(hwnd_, msg_ok.c_str(), cap_ok.c_str(), MB_ICONINFORMATION | MB_OK);
                     exit_code_ = 0;
                     DestroyWindow(hwnd_);
                     return 0;
@@ -265,6 +335,7 @@ private:
                 return 0;
 
             case WM_DESTROY:
+                layout_items_.clear();
                 if (font_) DeleteObject(font_);
                 if (title_font_) DeleteObject(title_font_);
                 PostQuitMessage(exit_code_);
@@ -283,7 +354,9 @@ private:
     UINT dpi_ = 96;
     int exit_code_ = 0;
 
+    std::vector<LayoutItem> layout_items_;
     HWND chk_remove_cfg_ = nullptr;
+    HWND btn_cancel_ = nullptr;
 };
 
 }  // namespace
@@ -296,7 +369,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR cmd_line, int) {
     icc.dwICC = ICC_STANDARD_CLASSES | ICC_WIN95_CLASSES;
     InitCommonControlsEx(&icc);
 
-    if (cmd_line && (wcsstr(cmd_line, L"/S") || wcsstr(cmd_line, L"/s") || wcsstr(cmd_line, L"--silent"))) {
+    if (cmd_line &&
+        (wcsstr(cmd_line, L"/S") || wcsstr(cmd_line, L"/s") || wcsstr(cmd_line, L"--silent"))) {
         const bool rm_cfg = (wcsstr(cmd_line, L"/REMOVECONFIG") != nullptr);
         altulanzi::perform_uninstall(rm_cfg, true);
         return 0;

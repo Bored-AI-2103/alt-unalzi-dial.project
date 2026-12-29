@@ -6,7 +6,7 @@
                    IDs de recursos, chaves de Registro e IPC).
  SAÍDA DE DADOS  : Constantes em tempo de compilação no namespace altulanzi.
  SAÍDA DE ERROS  : Não aplicável (header somente de constantes).
- VERSÃO ATUAL    : 1.5
+ VERSÃO ATUAL    : 1.6
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial com constantes de identidade, Registro, IPC e BLE.
@@ -22,6 +22,9 @@
           Linhas afetadas: 24-26.
  [v1.5] - Atualizada kAppVersion para 1.0.10 (Wave 9).
           Linhas afetadas: 26-28.
+ [v1.6] - Padronizados kAppDisplayName ("Alt-UlanziDial"), kAppPublisher /
+          kAppAuthor ("Bored-AI-2103"), kAppGitUrl e kAppVersion ("1.0.11").
+          Linhas afetadas: 33-45.
 ================================================================================
 */
 
@@ -31,9 +34,15 @@
 
 namespace altulanzi {
 
+// Identificador interno estável (pastas, chaves de Registro e Mutex - mantém retrocompatibilidade)
 constexpr wchar_t kAppName[] = L"AltUlanziDial";
-constexpr wchar_t kAppVersion[] = L"1.0.10";
-constexpr wchar_t kAppPublisher[] = L"AltUlanziDial";
+// Nome oficial de exibição padronizado na interface e metadados
+constexpr wchar_t kAppDisplayName[] = L"Alt-UlanziDial";
+constexpr wchar_t kAppVersion[] = L"1.0.11";
+constexpr wchar_t kAppAuthor[] = L"Bored-AI-2103";
+constexpr wchar_t kAppAuthorByline[] = L"by Bored-AI-2103";
+constexpr wchar_t kAppPublisher[] = L"Bored-AI-2103";
+constexpr wchar_t kAppGitUrl[] = L"https://github.com/Bored-AI-2103";
 constexpr wchar_t kAppExeName[] = L"AltUlanziDial.exe";
 constexpr wchar_t kUninstallExeName[] = L"uninstall.exe";
 constexpr wchar_t kConfigFileName[] = L"config.ini";

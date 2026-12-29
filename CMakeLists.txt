@@ -1,12 +1,11 @@
 # ==============================================================================
 #  NOME DO ARQUIVO : CMakeLists.txt
-#  DESCRIÇÃO       : Configuração de build CMake para AltUlanziDial (core
+#  DESCRIÇÃO       : Configuração de build CMake para Alt-UlanziDial (core
 #                    compartilhado, app Win32, uninstall.exe, install.exe com
-#                    payloads embutidos via RCDATA e testes unitários).
-#  SAÍDA DE DADOS  : Binários em build/ (AltUlanziDial.exe, uninstall.exe,
-#                    install.exe e alt_ulanzi_tests.exe).
+#                    payloads embutidos via RCDATA, cópia para dist/ e testes).
+#  SAÍDA DE DADOS  : Binários em build/ e instalador pronto em dist/install.exe.
 #  SAÍDA DE ERROS  : Erros de configuração/compilação reportados pelo CMake.
-#  VERSÃO ATUAL    : 1.8
+#  VERSÃO ATUAL    : 1.9
 # ------------------------------------------------------------------------------
 #  HISTÓRICO DE VERSÕES (CHANGELOG):
 #  [v1.0] - Versão inicial configurando biblioteca comum e testes unitários.
@@ -32,10 +31,13 @@
 #           Linhas afetadas: 32, 54-60.
 #  [v1.8] - Atualizada versão do projeto para 1.0.10 (Wave 9).
 #           Linhas afetadas: 34-35.
+#  [v1.9] - Atualizada versão para 1.0.11, timestamp dinâmico de build para a
+#           AboutWindow e publicação automática em dist/install.exe para i.bat.
+#           Linhas afetadas: 38-155.
 # ==============================================================================
 
 cmake_minimum_required(VERSION 3.20)
-project(AltUlanziDial VERSION 1.0.10 LANGUAGES CXX RC)
+project(AltUlanziDial VERSION 1.0.11 LANGUAGES CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -65,7 +67,23 @@ add_library(alt_ulanzi_common STATIC
 target_include_directories(alt_ulanzi_common PUBLIC src/common)
 target_link_libraries(alt_ulanzi_common PUBLIC ole32 uuid shell32 advapi32 user32)
 
-# 2. Aplicativo principal (traybar + BLE + janela de configuração)
+# Timestamp dinâmico regenerado quando o aplicativo principal é compilado/linkado
+set(BUILD_TS_CPP "${CMAKE_CURRENT_BINARY_DIR}/build_timestamp.cpp")
+if(NOT EXISTS "${BUILD_TS_CPP}")
+    execute_process(
+        COMMAND "${CMAKE_COMMAND}" "-DOUT_FILE=${BUILD_TS_CPP}"
+                -P "${CMAKE_CURRENT_SOURCE_DIR}/resources/gen_build_timestamp.cmake"
+    )
+endif()
+
+add_custom_target(refresh_build_timestamp
+    COMMAND "${CMAKE_COMMAND}" "-DOUT_FILE=${BUILD_TS_CPP}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/resources/gen_build_timestamp.cmake"
+    BYPRODUCTS "${BUILD_TS_CPP}"
+    COMMENT "Atualizando timestamp de compilação para AboutWindow"
+)
+
+# 2. Aplicativo principal (traybar + BLE + janela de configuração + About)
 add_executable(AltUlanziDial WIN32
     src/app/main.cpp
     src/app/ble_client.cpp
@@ -74,8 +92,10 @@ add_executable(AltUlanziDial WIN32
     src/app/hotkey_control.cpp
     src/app/config_window.cpp
     src/app/about_window.cpp
+    "${BUILD_TS_CPP}"
     resources/app.rc
 )
+add_dependencies(AltUlanziDial refresh_build_timestamp)
 target_include_directories(AltUlanziDial PRIVATE src/app)
 target_link_libraries(AltUlanziDial PRIVATE
     alt_ulanzi_common
@@ -120,6 +140,19 @@ add_executable(alt_ulanzi_installer WIN32
 set_target_properties(alt_ulanzi_installer PROPERTIES OUTPUT_NAME "install")
 target_link_libraries(alt_ulanzi_installer PRIVATE alt_ulanzi_common comctl32 gdi32)
 target_link_options(alt_ulanzi_installer PRIVATE ${GUI_LINK_FLAGS})
+
+# Publica automaticamente em dist/install.exe (e binários auxiliares) para i.bat
+set(DIST_DIR "${CMAKE_CURRENT_SOURCE_DIR}/dist")
+add_custom_command(TARGET alt_ulanzi_installer POST_BUILD
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${DIST_DIR}"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:alt_ulanzi_installer>" "${DIST_DIR}/install.exe"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:alt_ulanzi_uninstaller>" "${DIST_DIR}/uninstall.exe"
+    COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "$<TARGET_FILE:AltUlanziDial>" "${DIST_DIR}/AltUlanziDial.exe"
+    COMMENT "Publicando binários atualizados em dist/ (compatível com i.bat)"
+)
 
 # 5. Suíte de testes unitários
 enable_testing()

@@ -5,7 +5,7 @@
                    compartilhados pelos binários do AltUlanziDial.
  SAÍDA DE DADOS  : Objeto de recurso (.res) linkado nos executáveis Win32.
  SAÍDA DE ERROS  : Erros de compilação reportados pelo windres.
- VERSÃO ATUAL    : 1.5
+ VERSÃO ATUAL    : 1.6
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial com ícone multi-resolução, manifesto PerMonitorV2 e
@@ -22,6 +22,9 @@
           Linhas afetadas: 31-52.
  [v1.5] - Atualizados metadados de versão para 1.0.10.0 (Wave 9).
           Linhas afetadas: 33-54.
+ [v1.6] - Padronizados CompanyName ("Bored-AI-2103"), ProductName
+          ("Alt-UlanziDial") e versão 1.0.11.0.
+          Linhas afetadas: 35-56.
 ================================================================================
 */
 
@@ -32,8 +35,8 @@
 1 RT_MANIFEST "app.manifest"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     1,0,10,0
-PRODUCTVERSION  1,0,10,0
+FILEVERSION     1,0,11,0
+PRODUCTVERSION  1,0,11,0
 FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
 FILEFLAGS       0x0L
 FILEOS          VOS_NT_WINDOWS32
@@ -44,13 +47,13 @@ BEGIN
     BEGIN
         BLOCK "041604B0"
         BEGIN
-            VALUE "CompanyName",      "AltUlanziDial"
-            VALUE "FileDescription",  "AltUlanziDial - Controlador Ulanzi D100H"
-            VALUE "FileVersion",      "1.0.10.0"
+            VALUE "CompanyName",      "Bored-AI-2103"
+            VALUE "FileDescription",  "Alt-UlanziDial - Controlador Ulanzi D100H"
+            VALUE "FileVersion",      "1.0.11.0"
             VALUE "InternalName",     "AltUlanziDial"
             VALUE "OriginalFilename", "AltUlanziDial.exe"
-            VALUE "ProductName",      "AltUlanziDial"
-            VALUE "ProductVersion",   "1.0.10.0"
+            VALUE "ProductName",      "Alt-UlanziDial"
+            VALUE "ProductVersion",   "1.0.11.0"
         END
     END
     BLOCK "VarFileInfo"

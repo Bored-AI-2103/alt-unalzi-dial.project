@@ -223,7 +223,7 @@ rule CXX_COMPILER__alt_ulanzi_installer_unscanned_Release
 
 rule CXX_EXECUTABLE_LINKER__alt_ulanzi_installer_Release
   command = C:\WINDOWS\system32\cmd.exe /C "$PRE_LINK && C:\Users\admin\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\c++.exe $FLAGS $LINK_FLAGS $in -o $TARGET_FILE -Wl,--out-implib,$TARGET_IMPLIB -Wl,--major-image-version,0,--minor-image-version,0 $LINK_PATH $LINK_LIBRARIES && $POST_BUILD"
-  description = Linking CXX executable $TARGET_FILE
+  description = Linking CXX executable $TARGET_FILE; Publicando binários atualizados em dist/ (compatível com i.bat)
   restat = $RESTAT
 
 

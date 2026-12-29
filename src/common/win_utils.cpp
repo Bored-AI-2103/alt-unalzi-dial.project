@@ -5,7 +5,7 @@
                    KnownFolders, Registry Run/Uninstall, atalhos .lnk e IPC).
  SAÍDA DE DADOS  : Entradas de Registro HKCU, atalhos .lnk e caminhos resolvidos.
  SAÍDA DE ERROS  : Retorno booleano seguro em falhas de APIs do sistema.
- VERSÃO ATUAL    : 1.1
+ VERSÃO ATUAL    : 1.2
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial com utilitários Win32 compartilhados.
@@ -13,6 +13,9 @@
  [v1.1] - Implementadas has_existing_installation_at e
           detect_existing_installation (Wave 3).
           Linhas afetadas: 54-70, 217-252.
+ [v1.2] - Adicionados get_dpi_for_window_or_system, compute_window_size_for_dpi
+          (AdjustWindowRectExForDpi) e metadados Bored-AI-2103 no Uninstall.
+          Linhas afetadas: 230-245, 330-385.
 ================================================================================
 */
 
@@ -240,9 +243,10 @@ bool register_uninstall_entry(
     }
 
     bool ok = true;
-    ok &= set_reg_sz(key, L"DisplayName", kAppName);
+    ok &= set_reg_sz(key, L"DisplayName", kAppDisplayName);
     ok &= set_reg_sz(key, L"DisplayVersion", kAppVersion);
     ok &= set_reg_sz(key, L"Publisher", kAppPublisher);
+    ok &= set_reg_sz(key, L"URLInfoAbout", kAppGitUrl);
     ok &= set_reg_sz(key, L"InstallLocation", install_dir.wstring());
     ok &= set_reg_sz(key, L"DisplayIcon", app_exe_path.wstring() + L",0");
     ok &= set_reg_sz(key, L"UninstallString", L"\"" + uninstall_exe_path.wstring() + L"\"");
@@ -329,6 +333,66 @@ bool notify_running_app_show_config() {
 
 uint64_t monotonic_ms() {
     return GetTickCount64();
+}
+
+unsigned int get_dpi_for_window_or_system(void* hwnd) {
+    using GetDpiForWindowFn = UINT(WINAPI*)(HWND);
+    using GetDpiForSystemFn = UINT(WINAPI*)();
+
+    static HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    static auto fn_win = user32
+        ? reinterpret_cast<GetDpiForWindowFn>(
+              reinterpret_cast<void*>(GetProcAddress(user32, "GetDpiForWindow")))
+        : nullptr;
+    static auto fn_sys = user32
+        ? reinterpret_cast<GetDpiForSystemFn>(
+              reinterpret_cast<void*>(GetProcAddress(user32, "GetDpiForSystem")))
+        : nullptr;
+
+    if (hwnd && fn_win) {
+        const UINT d = fn_win(static_cast<HWND>(hwnd));
+        if (d > 0) return d;
+    }
+    if (fn_sys) {
+        const UINT d = fn_sys();
+        if (d > 0) return d;
+    }
+
+    HDC hdc = GetDC(nullptr);
+    unsigned int dpi = 96;
+    if (hdc) {
+        const int px = GetDeviceCaps(hdc, LOGPIXELSX);
+        if (px > 0) dpi = static_cast<unsigned int>(px);
+        ReleaseDC(nullptr, hdc);
+    }
+    return dpi;
+}
+
+void compute_window_size_for_dpi(
+    int client_w_96,
+    int client_h_96,
+    unsigned long style,
+    unsigned long ex_style,
+    unsigned int dpi,
+    int& out_win_w,
+    int& out_win_h) {
+    using AdjustForDpiFn = BOOL(WINAPI*)(LPRECT, DWORD, BOOL, DWORD, UINT);
+    static HMODULE user32 = GetModuleHandleW(L"user32.dll");
+    static auto fn_adj = user32
+        ? reinterpret_cast<AdjustForDpiFn>(
+              reinterpret_cast<void*>(GetProcAddress(user32, "AdjustWindowRectExForDpi")))
+        : nullptr;
+
+    const unsigned int safe_dpi = dpi ? dpi : 96u;
+    const int scaled_w = MulDiv(client_w_96, static_cast<int>(safe_dpi), 96);
+    const int scaled_h = MulDiv(client_h_96, static_cast<int>(safe_dpi), 96);
+
+    RECT rc{0, 0, scaled_w, scaled_h};
+    if (!fn_adj || !fn_adj(&rc, style, FALSE, ex_style, safe_dpi)) {
+        AdjustWindowRectEx(&rc, style, FALSE, ex_style);
+    }
+    out_win_w = rc.right - rc.left;
+    out_win_h = rc.bottom - rc.top;
 }
 
 }  // namespace altulanzi

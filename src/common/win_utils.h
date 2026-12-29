@@ -6,7 +6,7 @@
                    usuário, autostart, atalhos .lnk, IPC e registro Uninstall).
  SAÍDA DE DADOS  : Caminhos de sistema, operações no Registro e atalhos Windows.
  SAÍDA DE ERROS  : Retorno booleano indicando sucesso/falha nas APIs Win32.
- VERSÃO ATUAL    : 1.1
+ VERSÃO ATUAL    : 1.2
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial dos utilitários Win32 reutilizáveis.
@@ -14,6 +14,9 @@
  [v1.1] - Adicionadas InstalledAppInfo, detect_existing_installation e
           has_existing_installation_at (reutilizadas por install e uninstall).
           Linhas afetadas: 21-26, 61-70.
+ [v1.2] - Adicionados utilitários compartilhados de DPI multi-monitor
+          (get_dpi_for_window_or_system e compute_window_size_for_dpi).
+          Linhas afetadas: 82-95.
 ================================================================================
 */
 
@@ -88,5 +91,19 @@ bool notify_running_app_show_config();
 
 // Obtém timestamp monotônico em milissegundos (GetTickCount64).
 uint64_t monotonic_ms();
+
+// Obtém o DPI da janela informada (GetDpiForWindow) ou o DPI do sistema caso hwnd seja nulo.
+unsigned int get_dpi_for_window_or_system(void* hwnd = nullptr);
+
+// Calcula largura e altura totais da janela para uma área cliente base (96 DPI) usando
+// AdjustWindowRectExForDpi no DPI alvo (evitando corte de borda inferior em multi-monitor).
+void compute_window_size_for_dpi(
+    int client_w_96,
+    int client_h_96,
+    unsigned long style,
+    unsigned long ex_style,
+    unsigned int dpi,
+    int& out_win_w,
+    int& out_win_h);
 
 }  // namespace altulanzi

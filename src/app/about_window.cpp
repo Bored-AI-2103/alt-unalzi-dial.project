@@ -7,7 +7,7 @@
                    histórico em fonte monoespaçada e botão OK estilizado).
  SAÍDA DE DADOS  : Exibição de versão, build timestamp e changelog em pt-BR.
  SAÍDA DE ERROS  : Fallback seguro caso recursos GDI falhem.
- VERSÃO ATUAL    : 1.1
+ VERSÃO ATUAL    : 1.2
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial da AboutWindow com suporte a DPI multi-monitor.
@@ -15,12 +15,17 @@
  [v1.1] - Definidos nome "Alt-UlanziDial" e autor "by Bored-AI-2103" na tela
           About (Wave 9).
           Linhas afetadas: 73-84, 178, 289-299.
+ [v1.2] - Padronizado título "About — Alt-UlanziDial", uso de constantes
+          globais, AdjustWindowRectExForDpi, DM_GETDEFID para tecla Enter,
+          ALT_BUILD_TIMESTAMP_WIDE dinâmico e histórico completo de waves.
+          Linhas afetadas: 22-145, 165-195, 290-310, 410-445.
 ================================================================================
 */
 
 #include "about_window.h"
 
 #include "app_constants.h"
+#include "win_utils.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -28,6 +33,7 @@
 #include <string>
 
 namespace altulanzi {
+const wchar_t* get_compiled_build_timestamp();
 
 namespace {
 
@@ -51,55 +57,49 @@ constexpr int kOkX = kClientW - kMargin - kOkW;
 constexpr int kOkY = kHistoryY + kHistoryH + 14;
 
 std::wstring format_build_timestamp() {
-    // __DATE__ = "Mmm dd yyyy", __TIME__ = "hh:mm:ss"
-    const char* d = __DATE__;
-    const char* t = __TIME__;
-    static constexpr const char* kMonths[] = {
-        "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-        "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
-
-    int month = 1;
-    for (int i = 0; i < 12; ++i) {
-        if (std::strncmp(d, kMonths[i], 3) == 0) {
-            month = i + 1;
-            break;
-        }
+    const wchar_t* ts = get_compiled_build_timestamp();
+    if (ts && ts[0] != L'\0') {
+        return ts;
     }
-    int day = 1;
-    int year = 2026;
-    std::sscanf(d + 4, "%d %d", &day, &year);
-
-    wchar_t buf[48] = {};
-    swprintf(buf, 48, L"%02d-%02d-%04d %hs", day, month, year, t);
-    return buf;
+    return L"";
 }
 
 const wchar_t* get_update_history_text() {
     return
         L"==================================================\r\n"
+        L"v1.0.11 (29-12-2026) — Consolidação & BLE Estável\r\n"
+        L"==================================================\r\n"
+        L"  • BLE: acesso direto ao serviço 0x1971 priorizando\r\n"
+        L"    cache (sem tocar no HID 0x1812), IGattSession com\r\n"
+        L"    MaintainConnection, retentativas pós-boot, backoff\r\n"
+        L"    progressivo e fallback com scan BLE ativo.\r\n"
+        L"  • Padronizados \"Alt-UlanziDial\" e \"Bored-AI-2103\"\r\n"
+        L"    em todas as janelas, recursos e instalador.\r\n"
+        L"  • Ajustado DPI multi-monitor (AdjustWindowRectExForDpi)\r\n"
+        L"    em todas as janelas e posicionamento da traybar por\r\n"
+        L"    monitor, além de saída automática em dist\\install.exe.\r\n"
+        L"\r\n"
+        L"==================================================\r\n"
         L"v1.0.10 (26-12-2026) — Wave 9\r\n"
         L"==================================================\r\n"
-        L"  • Atualizados nome (\"Alt-UlanziDial\") e autor\r\n"
+        L"  • Definidos nome (\"Alt-UlanziDial\") e autor\r\n"
         L"    (\"by Bored-AI-2103\") na janela About.\r\n"
         L"\r\n"
         L"==================================================\r\n"
         L"v1.0.9 (26-12-2026) — Wave 8\r\n"
         L"==================================================\r\n"
-        L"  • Adicionada opção \"About...\" no menu da traybar.\r\n"
-        L"  • Nova janela About seguindo o padrão visual de\r\n"
-        L"    visual-identity/about.jpeg (card superior, versão,\r\n"
-        L"    data de compilação e histórico de atualizações).\r\n"
+        L"  • Adicionada opção \"About\" no menu da traybar e\r\n"
+        L"    janela About seguindo visual-identity/about.jpeg.\r\n"
         L"\r\n"
         L"==================================================\r\n"
         L"v1.0.8 (26-12-2026) — Wave 7\r\n"
         L"==================================================\r\n"
         L"  • Foco inicial automático no botão \"Atualizar\" ao\r\n"
         L"    abrir o instalador em modo de atualização.\r\n"
-        L"  • Menu da traybar ancorado fora da barra de tarefas\r\n"
-        L"    (MonitorInfo / SHAppBarMessage).\r\n"
+        L"  • Menu da traybar ancorado fora da barra de tarefas.\r\n"
         L"  • Janela de configurações: coluna ID no formato\r\n"
-        L"    \"Descrição (ID)\" e coluna renomeada para \"Custom Name\".\r\n"
-        L"  • Correção completa de DPI multi-monitor (WM_DPICHANGED).\r\n"
+        L"    \"Descrição (ID)\" e coluna \"Custom Name\".\r\n"
+        L"  • Suporte a DPI multi-monitor (WM_DPICHANGED).\r\n"
         L"\r\n"
         L"==================================================\r\n"
         L"v1.0.7 (26-12-2026) — Wave 6\r\n"
@@ -108,10 +108,25 @@ const wchar_t* get_update_history_text() {
         L"    menu abre somente com o botão direito.\r\n"
         L"\r\n"
         L"==================================================\r\n"
+        L"v1.0.6 (26-12-2026) — Wave 5\r\n"
+        L"==================================================\r\n"
+        L"  • Habilitada abertura do menu também com botão direito.\r\n"
+        L"\r\n"
+        L"==================================================\r\n"
+        L"v1.0.5 (26-12-2026) — Wave 4\r\n"
+        L"==================================================\r\n"
+        L"  • Refinado tratamento de eventos de seleção na traybar.\r\n"
+        L"\r\n"
+        L"==================================================\r\n"
         L"v1.0.4 (26-12-2026) — Wave 3\r\n"
         L"==================================================\r\n"
         L"  • Detecção de versão anterior no instalador com\r\n"
         L"    confirmação de atualização preservando config.ini.\r\n"
+        L"\r\n"
+        L"==================================================\r\n"
+        L"v1.0.3 (26-12-2026) — Wave 2\r\n"
+        L"==================================================\r\n"
+        L"  • Ajustes de interação do menu popup na traybar.\r\n"
         L"\r\n"
         L"==================================================\r\n"
         L"v1.0.0 - v1.0.2 (26-12-2026) — Wave 1\r\n"
@@ -121,16 +136,6 @@ const wchar_t* get_update_history_text() {
         L"  • Mapeamento de 10 comandos (toque curto/longo e giro).\r\n"
         L"  • Instalador (install.exe) e desinstalador (uninstall.exe)\r\n"
         L"    nativos por usuário com identidade visual oficial.\r\n";
-}
-
-UINT query_system_dpi() {
-    HDC hdc = GetDC(nullptr);
-    UINT dpi = 96;
-    if (hdc) {
-        dpi = static_cast<UINT>(GetDeviceCaps(hdc, LOGPIXELSX));
-        ReleaseDC(nullptr, hdc);
-    }
-    return dpi ? dpi : 96;
 }
 
 }  // namespace
@@ -151,7 +156,7 @@ void AboutWindow::show(HINSTANCE instance) {
     }
 
     instance_ = instance;
-    dpi_ = query_system_dpi();
+    dpi_ = get_dpi_for_window_or_system(nullptr);
 
     WNDCLASSEXW wc{};
     wc.cbSize = sizeof(wc);
@@ -167,15 +172,15 @@ void AboutWindow::show(HINSTANCE instance) {
     RegisterClassExW(&wc);
 
     const DWORD style = WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU;
-    RECT rc{0, 0, sx(kClientW), sx(kClientH)};
-    AdjustWindowRectEx(&rc, style, FALSE, 0);
-    const int win_w = rc.right - rc.left;
-    const int win_h = rc.bottom - rc.top;
+    int win_w = 0;
+    int win_h = 0;
+    compute_window_size_for_dpi(kClientW, kClientH, style, 0, dpi_, win_w, win_h);
     const int pos_x = std::max(0, (GetSystemMetrics(SM_CXSCREEN) - win_w) / 2);
     const int pos_y = std::max(0, (GetSystemMetrics(SM_CYSCREEN) - win_h) / 2);
 
+    const std::wstring title = L"About — " + std::wstring(kAppDisplayName);
     hwnd_ = CreateWindowExW(
-        0, kAboutWindowClass, L"Sobre — Alt-UlanziDial",
+        0, kAboutWindowClass, title.c_str(),
         style, pos_x, pos_y, win_w, win_h, nullptr, nullptr, instance_, this);
 
     if (hwnd_) {
@@ -248,6 +253,7 @@ void AboutWindow::relayout_controls() {
 }
 
 void AboutWindow::create_controls() {
+    dpi_ = get_dpi_for_window_or_system(hwnd_);
     card_brush_ = CreateSolidBrush(RGB(238, 246, 253));
     edit_brush_ = CreateSolidBrush(RGB(251, 251, 251));
     recreate_resources();
@@ -301,14 +307,14 @@ void AboutWindow::paint_window(HDC hdc) {
     HGDIOBJ old_font = SelectObject(hdc, title_font_);
     SetTextColor(hdc, RGB(22, 35, 48));
     RECT title_rc{text_x, sx(kCardY + 12), text_right, sx(kCardY + 42)};
-    DrawTextW(hdc, L"Alt-UlanziDial", -1, &title_rc, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
+    DrawTextW(hdc, kAppDisplayName, -1, &title_rc, DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
 
     // Autor
     SelectObject(hdc, subtitle_font_);
     SetTextColor(hdc, RGB(90, 103, 116));
     RECT author_rc{text_x, sx(kCardY + 42), text_right, sx(kCardY + 62)};
     DrawTextW(
-        hdc, L"by Bored-AI-2103", -1, &author_rc,
+        hdc, kAppAuthorByline, -1, &author_rc,
         DT_LEFT | DT_SINGLELINE | DT_NOPREFIX);
 
     // Versão + (Última Compilação: dd-mm-yyyy hh:mm:ss)
@@ -413,6 +419,9 @@ LRESULT AboutWindow::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             break;
         }
 
+        case DM_GETDEFID:
+            return MAKELONG(kCtrlOkBtn, DC_HASDEFID);
+
         case WM_COMMAND:
             if (LOWORD(wp) == kCtrlOkBtn || LOWORD(wp) == IDCANCEL || LOWORD(wp) == IDOK) {
                 close();
@@ -429,10 +438,9 @@ LRESULT AboutWindow::handle_message(UINT msg, WPARAM wp, LPARAM lp) {
             const RECT* suggested = reinterpret_cast<const RECT*>(lp);
             const DWORD style = static_cast<DWORD>(GetWindowLongW(hwnd_, GWL_STYLE));
             const DWORD ex_style = static_cast<DWORD>(GetWindowLongW(hwnd_, GWL_EXSTYLE));
-            RECT rc{0, 0, sx(kClientW), sx(kClientH)};
-            AdjustWindowRectEx(&rc, style, FALSE, ex_style);
-            const int win_w = rc.right - rc.left;
-            const int win_h = rc.bottom - rc.top;
+            int win_w = 0;
+            int win_h = 0;
+            compute_window_size_for_dpi(kClientW, kClientH, style, ex_style, dpi_, win_w, win_h);
             const int x = suggested ? suggested->left : 0;
             const int y = suggested ? suggested->top : 0;
             SetWindowPos(hwnd_, nullptr, x, y, win_w, win_h, SWP_NOZORDER | SWP_NOACTIVATE);

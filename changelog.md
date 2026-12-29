@@ -1,6 +1,27 @@
-# CHANGELOG — AltUlanziDial
+# changelog.md — Alt-UlanziDial
 
 Todas as alterações relevantes do projeto estão registradas neste arquivo (espelhadas também nos cabeçalhos dos respectivos arquivos de código).
+
+## [v1.0.11] - 2026-12-29 (Consolidação & Correção Integral de Divergências / Wave 10)
+### Corrigido / Aprimorado
+- **Estabilidade e descoberta BLE pós-reset (`src/app/ble_client.h` v1.1, `src/app/ble_client.cpp` v1.2):**
+  - Acesso direto ao serviço proprietário `00001971-0000-1000-8000-00805f9b34fb` priorizando `BluetoothCacheMode_Cached` (com fallback `Uncached`), ignorando explicitamente o serviço HID `0x1812` do Windows.
+  - Ativação de `IGattSession` (`MaintainConnection = true`) e abertura compartilhada (`OpenAsync`), até 3 retentativas tolerantes no `CCCD` e no heartbeat pós-boot, backoff progressivo (`2.5 s` → `12 s`) e remoção de `IClosable::Close()` agressivo durante falhas de descoberta, eliminando a oscilação *Connected* ↔ *Not connected* nos Dispositivos do Windows.
+  - Listagem multi-candidato `find_paired_dial_addresses()` + fallback automático de scan BLE ativo via `BluetoothLEAdvertisementWatcher` (paridade com `python/ulanzi_dial.py`) para detectar quando o Dial muda de endereço MAC aleatório.
+- **DPI multi-monitor preciso em todas as janelas (`src/common/win_utils.h/.cpp` v1.2):**
+  - Centralizados `get_dpi_for_window_or_system` (`GetDpiForWindow`) e `compute_window_size_for_dpi` (`AdjustWindowRectExForDpi`), aplicados em `config_window.cpp` (v1.2), `about_window.cpp` (v1.2), `install_main.cpp` (v1.3) e `uninstall_main.cpp` (v1.2), incluindo handlers `WM_DPICHANGED` também no instalador e desinstalador.
+- **Posicionamento do menu da traybar por monitor (`src/app/tray_icon.cpp` v1.6):**
+  - Detecção da borda da taskbar comparando `mi.rcWork` contra `mi.rcMonitor` no monitor exato do clique (com fallback `SHAppBarMessage` para taskbar em auto-hide).
+- **Padronização de identidade e metadados (`Alt-UlanziDial` / `Bored-AI-2103`):**
+  - `src/common/app_constants.h` (v1.6), `resources/app.rc` (v1.6), `resources/installer.rc.in` (v1.5), `src/app/main.cpp` (v1.6), `src/app/tray_icon.cpp` (v1.6), `src/app/config_window.cpp` (v1.2), `src/app/about_window.cpp` (v1.2), `src/installer/install_main.cpp` (v1.3) e `src/uninstaller/uninstall_main.cpp` (v1.2) padronizados com `Alt-UlanziDial` e autor/publisher `Bored-AI-2103` (mantendo pastas/chaves internas `AltUlanziDial` para total retrocompatibilidade).
+- **Refinamentos na janela About e no Instalador:**
+  - Item de menu padronizado como `About` e título `About — Alt-UlanziDial`, suporte a tecla `Enter` (`DM_GETDEFID`), histórico completo cobrindo todas as waves (`Wave 1` a `v1.0.11`) e timestamp real de compilação regenerado a cada build via `resources/gen_build_timestamp.cmake` (v1.0).
+  - Foco inicial explícito no instalador tanto em atualização (botão **Atualizar**) quanto em instalação nova (campo de pasta).
+- **Integração `dist/install.exe` para `i.bat` (`CMakeLists.txt` v1.9):**
+  - Etapa `POST_BUILD` publica automaticamente `install.exe`, `uninstall.exe` e `AltUlanziDial.exe` na pasta `dist/`, tornando `i.bat` (`.\dist\install.exe`) imediatamente funcional.
+- **Testes e Documentação:**
+  - `tests/test_core.cpp` (v1.2): adicionados testes unitários para constantes de identidade e cálculo de dimensões por DPI.
+  - Sincronizados `prd.md`, `modules.md`, `readme.md`, `software-definitions.md` e `waves/wave10.md` (nomes lowercase e referência a `python/ulanzi_dial.py`).
 
 ## [v1.0.10] - 2026-12-26 (Wave 9)
 ### Alterado

@@ -1,16 +1,21 @@
 /*
 ================================================================================
  NOME DO ARQUIVO : ble_client.h
- DESCRIÇÃO       : Cliente BLE GATT nativo (SetupAPI + WinRT ABI) para descoberta,
-                   conexão, heartbeat TEA e recebimento de eventos do Ulanzi
-                   D100H (Dial) com reconexão automática.
+ DESCRIÇÃO       : Cliente BLE GATT nativo (SetupAPI + WinRT ABI + BLE Scanner)
+                   para descoberta, conexão estável (IGattSession), heartbeat
+                   TEA e recebimento de eventos do Ulanzi D100H (Dial).
  SAÍDA DE DADOS  : Callbacks de DialEvent decodificados e atualizações de status.
- SAÍDA DE ERROS  : Reportadas via BleStatusInfo e tratadas com reconexão automática.
- VERSÃO ATUAL    : 1.0
+ SAÍDA DE ERROS  : Reportadas via BleStatusInfo e tratadas com backoff e scan.
+ VERSÃO ATUAL    : 1.1
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial do cliente BLE nativo em thread dedicada.
           Linhas afetadas: Estrutura base inicial.
+ [v1.1] - Adicionada listagem multi-candidato find_paired_dial_addresses(),
+          fallback com BluetoothLEAdvertisementWatcher, acesso direto ao serviço
+          0x1971 com IGattSession (MaintainConnection), retentativas tolerantes
+          e backoff progressivo para eliminar oscilação Connected/Not connected.
+          Linhas afetadas: 38-98.
 ================================================================================
 */
 
@@ -25,6 +30,7 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <vector>
 
 namespace altulanzi {
 
@@ -47,7 +53,10 @@ std::optional<uint64_t> parse_mac_address(const std::wstring& text);
 // Formata endereço Bluetooth uint64_t em "AA:BB:CC:DD:EE:FF".
 std::wstring format_mac_address(uint64_t address);
 
-// Procura o Ulanzi Dial pareado no Windows via SetupAPI (sem subprocessos).
+// Lista todos os endereços candidatos de Ulanzi Dial pareados no Windows via SetupAPI.
+std::vector<uint64_t> find_paired_dial_addresses();
+
+// Retorna o endereço preferencial do Ulanzi Dial pareado no Windows (se houver).
 std::optional<uint64_t> find_paired_dial_address();
 
 class BleDialClient {
@@ -73,7 +82,7 @@ public:
     // Encerra a thread BLE e libera recursos GATT graciosamente.
     void stop();
 
-    // Solicita tentativa imediata de reconexão.
+    // Solicita tentativa imediata de reconexão (zera o backoff).
     void request_reconnect();
 
     // Obtém o snapshot atual de status.
@@ -82,7 +91,8 @@ public:
 private:
     void worker_loop();
     void update_status(BleConnectionState state, const std::wstring& mac, const std::wstring& msg);
-    bool run_session(uint64_t address);
+    bool run_session(uint64_t address, bool& out_connected_once);
+    std::optional<uint64_t> scan_advertising_dial(unsigned long timeout_ms);
 
     std::atomic<bool> running_{false};
     void* stop_event_ = nullptr;

@@ -5,7 +5,7 @@
                    executáveis AltUlanziDial.exe e uninstall.exe como RCDATA.
  SAÍDA DE DADOS  : Arquivo .rc gerado pelo CMake e compilado pelo windres.
  SAÍDA DE ERROS  : Erros de compilação reportados pelo windres.
- VERSÃO ATUAL    : 1.4
+ VERSÃO ATUAL    : 1.5
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial com ícone, manifesto e payloads RCDATA embutidos.
@@ -18,6 +18,9 @@
           Linhas afetadas: 30-51.
  [v1.4] - Atualizados metadados de versão para 1.0.10.0 (Wave 9).
           Linhas afetadas: 32-53.
+ [v1.5] - Padronizados CompanyName ("Bored-AI-2103"), ProductName
+          ("Alt-UlanziDial") e versão 1.0.11.0.
+          Linhas afetadas: 34-55.
 ================================================================================
 */
 
@@ -30,8 +33,8 @@
 202 RCDATA "D:/.hander/antigravity/alt-unalzi-dial.project/build/uninstall.exe"
 
 VS_VERSION_INFO VERSIONINFO
-FILEVERSION     1,0,10,0
-PRODUCTVERSION  1,0,10,0
+FILEVERSION     1,0,11,0
+PRODUCTVERSION  1,0,11,0
 FILEFLAGSMASK   VS_FFI_FILEFLAGSMASK
 FILEFLAGS       0x0L
 FILEOS          VOS_NT_WINDOWS32
@@ -42,13 +45,13 @@ BEGIN
     BEGIN
         BLOCK "041604B0"
         BEGIN
-            VALUE "CompanyName",      "AltUlanziDial"
-            VALUE "FileDescription",  "Instalador do AltUlanziDial"
-            VALUE "FileVersion",      "1.0.10.0"
+            VALUE "CompanyName",      "Bored-AI-2103"
+            VALUE "FileDescription",  "Instalador do Alt-UlanziDial"
+            VALUE "FileVersion",      "1.0.11.0"
             VALUE "InternalName",     "install"
             VALUE "OriginalFilename", "install.exe"
-            VALUE "ProductName",      "AltUlanziDial"
-            VALUE "ProductVersion",   "1.0.10.0"
+            VALUE "ProductName",      "Alt-UlanziDial"
+            VALUE "ProductVersion",   "1.0.11.0"
         END
     END
     BLOCK "VarFileInfo"

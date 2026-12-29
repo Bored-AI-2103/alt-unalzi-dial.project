@@ -5,7 +5,7 @@
                    e do menu de contexto com opções Configurar e Sair.
  SAÍDA DE DADOS  : Mensagens WM_COMMAND (kCmdTrayConfigure / kCmdTrayExit).
  SAÍDA DE ERROS  : Retorno booleano seguro quando a bandeja está indisponível.
- VERSÃO ATUAL    : 1.5
+ VERSÃO ATUAL    : 1.6
 --------------------------------------------------------------------------------
  HISTÓRICO DE VERSÕES (CHANGELOG):
  [v1.0] - Versão inicial com Shell_NotifyIconW e menu popup pt-BR.
@@ -24,6 +24,9 @@
           Linhas afetadas: 118-165.
  [v1.5] - Adicionada opção "About..." no menu da traybar (Wave 8).
           Linhas afetadas: 130-136.
+ [v1.6] - Padronizado nome "Alt-UlanziDial" e item "About", e refinada detecção
+          da borda da taskbar por monitor comparando rcWork vs rcMonitor.
+          Linhas afetadas: 130-185.
 ================================================================================
 */
 
@@ -127,11 +130,11 @@ void TrayIcon::show_context_menu(const std::wstring& status_text) const {
     HMENU menu = CreatePopupMenu();
     if (!menu) return;
 
-    const std::wstring header = L"AltUlanziDial — " + status_text;
+    const std::wstring header = std::wstring(kAppDisplayName) + L" — " + status_text;
     AppendMenuW(menu, MF_STRING | MF_DISABLED | MF_GRAYED, 0, header.c_str());
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kCmdTrayConfigure, L"Configurar...");
-    AppendMenuW(menu, MF_STRING, kCmdTrayAbout, L"About...");
+    AppendMenuW(menu, MF_STRING, kCmdTrayAbout, L"About");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, kCmdTrayExit, L"Sair");
     SetMenuDefaultItem(menu, kCmdTrayConfigure, FALSE);
@@ -148,27 +151,51 @@ void TrayIcon::show_context_menu(const std::wstring& status_text) const {
     mi.cbSize = sizeof(mi);
     if (mon && GetMonitorInfoW(mon, &mi)) {
         const RECT& work = mi.rcWork;
-        APPBARDATA abd{};
-        abd.cbSize = sizeof(abd);
-        const bool has_bar = (SHAppBarMessage(ABM_GETTASKBARPOS, &abd) != 0);
+        const RECT& full = mi.rcMonitor;
 
-        if (has_bar && abd.uEdge == ABE_TOP && pt.y <= work.top) {
+        // Detecta a borda da barra de tarefas diretamente no monitor onde o clique ocorreu
+        const bool bar_top = (work.top > full.top);
+        const bool bar_bottom = (work.bottom < full.bottom);
+        const bool bar_left = (work.left > full.left);
+        const bool bar_right = (work.right < full.right);
+
+        if (bar_top && pt.y <= work.top) {
             y = work.top;
             align_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_TOPALIGN;
-        } else if (has_bar && abd.uEdge == ABE_LEFT && pt.x <= work.left) {
+        } else if (bar_left && pt.x <= work.left) {
             x = work.left;
             y = std::clamp<LONG>(pt.y, work.top, work.bottom);
             align_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN;
-        } else if (has_bar && abd.uEdge == ABE_RIGHT && pt.x >= work.right) {
+        } else if (bar_right && pt.x >= work.right) {
             x = work.right;
             y = std::clamp<LONG>(pt.y, work.top, work.bottom);
             align_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_RIGHTALIGN | TPM_TOPALIGN;
-        } else if (pt.y >= work.bottom || (has_bar && abd.uEdge == ABE_BOTTOM)) {
+        } else if (bar_bottom && pt.y >= work.bottom) {
             y = work.bottom;
             align_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN;
         } else {
-            x = std::clamp<LONG>(pt.x, work.left, work.right);
-            y = std::clamp<LONG>(pt.y, work.top, work.bottom);
+            // Fallback para taskbar em auto-hide (work == full) ou flyout de ícones ocultos
+            APPBARDATA abd{};
+            abd.cbSize = sizeof(abd);
+            const bool has_bar = (SHAppBarMessage(ABM_GETTASKBARPOS, &abd) != 0);
+            if (has_bar && PtInRect(&abd.rc, pt)) {
+                if (abd.uEdge == ABE_TOP) {
+                    y = abd.rc.bottom;
+                    align_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_TOPALIGN;
+                } else if (abd.uEdge == ABE_LEFT) {
+                    x = abd.rc.right;
+                    align_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_LEFTALIGN | TPM_TOPALIGN;
+                } else if (abd.uEdge == ABE_RIGHT) {
+                    x = abd.rc.left;
+                    align_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_RIGHTALIGN | TPM_TOPALIGN;
+                } else {
+                    y = abd.rc.top;
+                    align_flags = TPM_LEFTBUTTON | TPM_RIGHTBUTTON | TPM_BOTTOMALIGN;
+                }
+            } else {
+                x = std::clamp<LONG>(pt.x, work.left, work.right);
+                y = std::clamp<LONG>(pt.y, work.top, work.bottom);
+            }
         }
     }
 

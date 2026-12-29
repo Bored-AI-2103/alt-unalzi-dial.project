@@ -107,6 +107,12 @@ build libalt_ulanzi_common.a: CXX_STATIC_LIBRARY_LINKER__alt_ulanzi_common_Relea
   TARGET_PDB = alt_ulanzi_common.a.dbg
   TARGET_SUPPORT_DIR = CMakeFiles\alt_ulanzi_common.dir
 
+
+#############################################
+# Utility command for refresh_build_timestamp
+
+build refresh_build_timestamp: phony CMakeFiles/refresh_build_timestamp build_timestamp.cpp
+
 # =============================================================================
 # Object build statements for EXECUTABLE target AltUlanziDial
 
@@ -114,7 +120,7 @@ build libalt_ulanzi_common.a: CXX_STATIC_LIBRARY_LINKER__alt_ulanzi_common_Relea
 #############################################
 # Order-only phony target for AltUlanziDial
 
-build cmake_object_order_depends_target_AltUlanziDial: phony || cmake_object_order_depends_target_alt_ulanzi_common
+build cmake_object_order_depends_target_AltUlanziDial: phony || cmake_object_order_depends_target_alt_ulanzi_common refresh_build_timestamp
 
 build CMakeFiles/AltUlanziDial.dir/src/app/main.cpp.obj: CXX_COMPILER__AltUlanziDial_unscanned_Release D$:/.hander/antigravity/alt-unalzi-dial.project/src/app/main.cpp || cmake_object_order_depends_target_AltUlanziDial
   CONFIG = Release
@@ -186,6 +192,16 @@ build CMakeFiles/AltUlanziDial.dir/src/app/about_window.cpp.obj: CXX_COMPILER__A
   OBJECT_FILE_DIR = CMakeFiles\AltUlanziDial.dir\src\app
   TARGET_SUPPORT_DIR = CMakeFiles\AltUlanziDial.dir
 
+build CMakeFiles/AltUlanziDial.dir/build_timestamp.cpp.obj: CXX_COMPILER__AltUlanziDial_unscanned_Release D$:/.hander/antigravity/alt-unalzi-dial.project/build/build_timestamp.cpp || cmake_object_order_depends_target_AltUlanziDial
+  CONFIG = Release
+  DEFINES = -DNOMINMAX -DUNICODE -DWIN32_LEAN_AND_MEAN -D_UNICODE -D_WIN32_WINNT=0x0A00
+  DEP_FILE = CMakeFiles\AltUlanziDial.dir\build_timestamp.cpp.obj.d
+  FLAGS = -O3 -DNDEBUG -std=c++20 -Wall -Wextra -Wpedantic
+  INCLUDES = -ID:/.hander/antigravity/alt-unalzi-dial.project/src/app -ID:/.hander/antigravity/alt-unalzi-dial.project/src/common
+  OBJECT_DIR = CMakeFiles\AltUlanziDial.dir
+  OBJECT_FILE_DIR = CMakeFiles\AltUlanziDial.dir
+  TARGET_SUPPORT_DIR = CMakeFiles\AltUlanziDial.dir
+
 build CMakeFiles/AltUlanziDial.dir/resources/app.rc.obj: RC_COMPILER__AltUlanziDial_unscanned_Release D$:/.hander/antigravity/alt-unalzi-dial.project/resources/app.rc || cmake_object_order_depends_target_AltUlanziDial
   CONFIG = Release
   DEFINES = -DNOMINMAX -DUNICODE -DWIN32_LEAN_AND_MEAN -D_UNICODE -D_WIN32_WINNT=0x0A00
@@ -203,7 +219,7 @@ build CMakeFiles/AltUlanziDial.dir/resources/app.rc.obj: RC_COMPILER__AltUlanziD
 #############################################
 # Link the executable AltUlanziDial.exe
 
-build AltUlanziDial.exe: CXX_EXECUTABLE_LINKER__AltUlanziDial_Release CMakeFiles/AltUlanziDial.dir/src/app/main.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/ble_client.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/action_executor.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/tray_icon.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/hotkey_control.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/config_window.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/about_window.cpp.obj CMakeFiles/AltUlanziDial.dir/resources/app.rc.obj | libalt_ulanzi_common.a || libalt_ulanzi_common.a
+build AltUlanziDial.exe: CXX_EXECUTABLE_LINKER__AltUlanziDial_Release CMakeFiles/AltUlanziDial.dir/src/app/main.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/ble_client.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/action_executor.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/tray_icon.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/hotkey_control.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/config_window.cpp.obj CMakeFiles/AltUlanziDial.dir/src/app/about_window.cpp.obj CMakeFiles/AltUlanziDial.dir/build_timestamp.cpp.obj CMakeFiles/AltUlanziDial.dir/resources/app.rc.obj | libalt_ulanzi_common.a || libalt_ulanzi_common.a refresh_build_timestamp
   CONFIG = Release
   FLAGS = -O3 -DNDEBUG
   LINK_FLAGS = -mwindows -municode -specs=D:/.hander/antigravity/alt-unalzi-dial.project/resources/no_default_manifest.specs -static -static-libgcc -static-libstdc++
@@ -298,7 +314,7 @@ build install.exe: CXX_EXECUTABLE_LINKER__alt_ulanzi_installer_Release installer
   LINK_FLAGS = -mwindows -municode -specs=D:/.hander/antigravity/alt-unalzi-dial.project/resources/no_default_manifest.specs -static -static-libgcc -static-libstdc++
   LINK_LIBRARIES = libalt_ulanzi_common.a  -lcomctl32  -lgdi32  -lole32  -luuid  -lshell32  -ladvapi32  -luser32  -lkernel32 -luser32 -lgdi32 -lwinspool -lshell32 -lole32 -loleaut32 -luuid -lcomdlg32 -ladvapi32
   OBJECT_DIR = CMakeFiles\alt_ulanzi_installer.dir
-  POST_BUILD = cd .
+  POST_BUILD = C:\WINDOWS\system32\cmd.exe /C "cd /D D:\.hander\antigravity\alt-unalzi-dial.project\build && C:\Users\admin\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\cmake.exe -E make_directory D:/.hander/antigravity/alt-unalzi-dial.project/dist && C:\Users\admin\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\cmake.exe -E copy_if_different D:/.hander/antigravity/alt-unalzi-dial.project/build/install.exe D:/.hander/antigravity/alt-unalzi-dial.project/dist/install.exe && C:\Users\admin\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\cmake.exe -E copy_if_different D:/.hander/antigravity/alt-unalzi-dial.project/build/uninstall.exe D:/.hander/antigravity/alt-unalzi-dial.project/dist/uninstall.exe && C:\Users\admin\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\cmake.exe -E copy_if_different D:/.hander/antigravity/alt-unalzi-dial.project/build/AltUlanziDial.exe D:/.hander/antigravity/alt-unalzi-dial.project/dist/AltUlanziDial.exe"
   PRE_LINK = cd .
   TARGET_FILE = install.exe
   TARGET_IMPLIB = libinstall.dll.a
@@ -382,9 +398,18 @@ build rebuild_cache: phony CMakeFiles/rebuild_cache.util
 
 
 #############################################
+# Custom command for CMakeFiles\refresh_build_timestamp
+
+build CMakeFiles/refresh_build_timestamp build_timestamp.cpp | ${cmake_ninja_workdir}CMakeFiles/refresh_build_timestamp ${cmake_ninja_workdir}build_timestamp.cpp: CUSTOM_COMMAND
+  COMMAND = C:\WINDOWS\system32\cmd.exe /C "cd /D D:\.hander\antigravity\alt-unalzi-dial.project\build && C:\Users\admin\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\cmake.exe -DOUT_FILE=D:/.hander/antigravity/alt-unalzi-dial.project/build/build_timestamp.cpp -P D:/.hander/antigravity/alt-unalzi-dial.project/resources/gen_build_timestamp.cmake"
+  DESC = Atualizando timestamp de compilação para AboutWindow
+  restat = 1
+
+
+#############################################
 # Custom command for installer.res.o
 
-build installer.res.o | ${cmake_ninja_workdir}installer.res.o: CUSTOM_COMMAND AltUlanziDial.exe uninstall.exe installer.rc D$:/.hander/antigravity/alt-unalzi-dial.project/visual-identity/ulanzi-dial-app.ico D$:/.hander/antigravity/alt-unalzi-dial.project/resources/app.manifest || AltUlanziDial.exe libalt_ulanzi_common.a uninstall.exe
+build installer.res.o | ${cmake_ninja_workdir}installer.res.o: CUSTOM_COMMAND AltUlanziDial.exe uninstall.exe installer.rc D$:/.hander/antigravity/alt-unalzi-dial.project/visual-identity/ulanzi-dial-app.ico D$:/.hander/antigravity/alt-unalzi-dial.project/resources/app.manifest || AltUlanziDial.exe libalt_ulanzi_common.a refresh_build_timestamp uninstall.exe
   COMMAND = C:\WINDOWS\system32\cmd.exe /C "cd /D D:\.hander\antigravity\alt-unalzi-dial.project\build && C:\Users\admin\AppData\Local\Microsoft\WinGet\Packages\BrechtSanders.WinLibs.POSIX.UCRT_Microsoft.Winget.Source_8wekyb3d8bbwe\mingw64\bin\windres.exe -O coff -i D:/.hander/antigravity/alt-unalzi-dial.project/build/installer.rc -o D:/.hander/antigravity/alt-unalzi-dial.project/build/installer.res.o"
   DESC = Empacotando AltUlanziDial.exe e uninstall.exe no recurso RCDATA de install.exe
   restat = 1
