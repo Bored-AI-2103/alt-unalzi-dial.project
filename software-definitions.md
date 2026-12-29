@@ -23,3 +23,4 @@
 - **[2026-12-26 | Wave 8 concluída - v1.0.9]:** Adicionada opção **About...** no menu da traybar e implementada `AboutWindow` (`src/app/about_window.h/.cpp`) seguindo `visual-identity/about.jpeg`. Wave 9 aberta em `waves/wave9.md`.
 - **[Wave 9 #1 - Em aberto]:** Na tela *About*, definir nome da aplicação como `Alt-UlanziDial` e autor como `by Bored-AI-2103`.
 - **[2026-12-26 | Wave 9 concluída - v1.0.10]:** Definidos nome (`Alt-UlanziDial`) e autor (`by Bored-AI-2103`) na janela *About* (`src/app/about_window.cpp` v1.1). Wave 10 aberta em `waves/wave10.md`.
+- **[Wave 10 #1 - Em aberto]:** Corrigir falha de reconexão pós-reset do Windows, detecção quando o Dial muda de endereço BLE e oscilação *Connected* / *Not connected* nos Dispositivos do Windows (acesso direto ao serviço `0x1971`, `IGattSession` com `MaintainConnection`, retentativa de handshake pós-boot, backoff de reconexão e scan BLE `BluetoothLEAdvertisementWatcher` como fallback).
